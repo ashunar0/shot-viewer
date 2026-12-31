@@ -1,0 +1,108 @@
+/* 画像の重ね合わせ、フォーカス、点滅、拡大鏡。design-css のコンポーネントにないもの */
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.comparison[data-view="1up"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pane {
+  display: grid;
+  overflow: clip;
+}
+.pane + .pane {
+  border-left: var(--ui-border-width) solid var(--ui-color-border);
+}
+
+/* 列の幅に収める。元の大きさより大きくはしない */
+.shot {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, var(--w) * 1px);
+  aspect-ratio: var(--w) / var(--h);
+}
+.shot > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.shot > img {
+  max-width: none;
+}
+.shot > [data-hidden] {
+  visibility: hidden;
+}
+.shot > [data-first-spot] {
+  visibility: hidden;
+}
+
+.diff {
+  width: 100%;
+  height: 100%;
+  opacity: var(--diff-opacity);
+}
+.diff > canvas {
+  position: absolute;
+  width: 100%;
+}
+
+/* 1 秒に 1.25 往復。3 回を超える速さは、光に敏感な人の発作の原因になる */
+[data-strobe] :is([data-layer="new"], .diff) {
+  animation: strobe 0.8s step-end infinite;
+}
+[data-strobe] [data-layer="old"] {
+  animation: strobe 0.8s -0.4s step-end infinite;
+}
+@keyframes strobe {
+  0% {
+    visibility: visible;
+  }
+  50% {
+    visibility: hidden;
+  }
+}
+
+.spotlight {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+/* 画像の外の余白まで暗くする。はみ出した分は .pane が切り取る */
+.spotlight rect {
+  x: -4000px;
+  y: -4000px;
+  width: calc(100% + 8000px);
+  height: calc(100% + 8000px);
+}
+.spotlight > rect {
+  fill: var(--focus-shade);
+}
+.spotlight circle {
+  r: calc(var(--r) * 100cqw + 30px);
+}
+
+[data-magnify] {
+  cursor: none;
+}
+.lens {
+  position: fixed;
+  z-index: 1;
+  border: var(--ui-border-width) solid var(--ui-color-surface);
+  border-radius: 50%;
+  background-color: var(--ui-color-surface);
+  box-shadow: var(--ui-shadow-floating);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lens {
+    transition:
+      opacity var(--ui-duration-fast),
+      scale var(--ui-duration-fast);
+    @starting-style {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+}

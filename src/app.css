@@ -1,0 +1,6 @@
+@import "@design-css/styles/styles.css";
+@import "tailwindcss";
+@import "./design/design.css";
+@import "./design/components.css";
+@import "@design-css/styles/page.css";
+@import "@design-css/styles/tailwind.css";

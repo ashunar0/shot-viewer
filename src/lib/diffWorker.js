@@ -1,20 +1,26 @@
-// 2 枚の画像を比べて、違う画素を緑で塗った画像と、違いのある場所の一覧を返す
+// 変更前と変更後の画像を比べて、違う画素を塗った画像と、違いのある場所の一覧を返す
 
 const TOLERANCE = 8; // 色の差（0〜255）がこの値以下の画素は、違いとして扱わない
-const STRIP = 512; // 縦に長い画像でもメモリを使いすぎないように、この高さずつ比べる
+const STRIP = 4096; // 縦に長い画像でもメモリを使いすぎないように、この高さずつ比べる
 const CELL = 8; // 場所をまとめるときの、マス目の大きさ（px）
 const GAP = 4; // 間が GAP マス以内の違いは、同じ場所として数える
-const GREEN = 0xff14ff39; // #39ff14（ABGR の順）
+const GREEN = 0xff33ff4f; // #4fff33（ABGR の順）。透け具合は design.css の --diff-opacity で決める
 
-onmessage = async ({ data: blobs }) => {
+onmessage = async ({ data: { id, urls } }) => {
   try {
-    const [before, after] = await Promise.all(blobs.map((blob) => createImageBitmap(blob)));
+    const [before, after] = await Promise.all(urls.map(loadBitmap));
     const result = compare(before, after);
-    postMessage({ ...result, before, after }, [before, after, ...result.tiles.map((tile) => tile.bitmap)]);
+    postMessage({ id, result }, result.tiles.map((tile) => tile.bitmap));
   } catch (error) {
-    postMessage({ error: error.message });
+    postMessage({ id, error: error.message });
   }
 };
+
+async function loadBitmap(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return createImageBitmap(await response.blob());
+}
 
 function compare(before, after) {
   const width = Math.max(before.width, after.width);
@@ -22,9 +28,10 @@ function compare(before, after) {
   const columns = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
   const cells = new Uint8Array(columns * rows);
-  const readBefore = stripReader(before, width);
-  const readAfter = stripReader(after, width);
+  const readBefore = stripReader(before, width, height);
+  const readAfter = stripReader(after, width, height);
   const tiles = [];
+  let pixels = 0;
 
   for (let top = 0; top < height; top += STRIP) {
     const h = Math.min(STRIP, height - top);
@@ -34,22 +41,24 @@ function compare(before, after) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] === b[i] || !isDifferent(a[i], b[i])) continue;
       mask ??= new Uint32Array(width * h);
+      mask[i] = GREEN;
+      pixels++;
       const x = i % width;
       const y = top + (i - x) / width;
-      paint(mask, i, x, width);
       cells[Math.floor(y / CELL) * columns + Math.floor(x / CELL)] = 1;
     }
     if (mask) tiles.push({ top, height: h, bitmap: toBitmap(mask, width, h) });
   }
-  return { width, height, tiles, spots: findSpots(cells, columns, rows) };
+  return { tiles, pixels, spots: findSpots(cells, columns, rows) };
 }
 
-function stripReader(bitmap, width) {
-  const context = new OffscreenCanvas(width, STRIP).getContext("2d", { willReadFrequently: true });
-  return (top, height) => {
-    context.clearRect(0, 0, width, STRIP);
+function stripReader(bitmap, width, height) {
+  const canvas = new OffscreenCanvas(width, Math.min(STRIP, height));
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  return (top, h) => {
+    context.clearRect(0, 0, width, h);
     context.drawImage(bitmap, 0, -top);
-    return new Uint32Array(context.getImageData(0, 0, width, height).data.buffer);
+    return new Uint32Array(context.getImageData(0, 0, width, h).data.buffer);
   };
 }
 
@@ -58,16 +67,6 @@ function isDifferent(a, b) {
     if (Math.abs(((a >>> shift) & 255) - ((b >>> shift) & 255)) > TOLERANCE) return true;
   }
   return false;
-}
-
-// 1px だけの違いも縮小表示で見えるように、周りの 1px も塗る
-function paint(mask, i, x, width) {
-  const from = x > 0 ? i - 1 : i;
-  const to = x < width - 1 ? i + 1 : i;
-  // 範囲外の行への書き込みは無視される
-  for (let row = -width; row <= width; row += width) {
-    for (let j = from; j <= to; j++) mask[j + row] = GREEN;
-  }
 }
 
 function toBitmap(mask, width, height) {

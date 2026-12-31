@@ -1,0 +1,58 @@
+/* design.css の値だけでは Chromatic の見た目にならないコンポーネントの CSS */
+
+@layer ui.design {
+  /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */
+  [data-scope="card"][data-part="root"] {
+    gap: 0;
+    padding: 0;
+    border: 0;
+  }
+  [data-scope="card"][data-part="header"] {
+    flex-direction: row;
+    align-items: center;
+    gap: calc(var(--ui-spacing) * 6);
+    min-height: calc(var(--ui-spacing) * 10);
+    padding: var(--ui-spacing) calc(var(--ui-spacing) * 4);
+    border-bottom: var(--ui-border-width) solid var(--ui-color-border);
+  }
+  [data-scope="card"][data-part="title"] {
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-font-normal);
+  }
+  [data-scope="card"][data-part="footer"] {
+    justify-content: center;
+    padding: calc(var(--ui-spacing) * 2.5);
+    border-top: var(--ui-border-width) solid var(--ui-color-border);
+    color: var(--ui-color-fg-muted);
+  }
+
+  /* 名前のリンクには、下線を付けない */
+  [data-scope="link"][data-part="root"] {
+    text-decoration-line: none;
+  }
+
+  /* 件数を示す、両端が半円の Badge */
+  [data-scope="badge"][data-part="root"] {
+    padding-inline: calc(var(--ui-spacing) * 2);
+    border-radius: calc(var(--ui-spacing) * 4);
+  }
+
+  /* 1 up / 2 up の丸い切り替え */
+  [data-scope="tabs"][data-part="list"] {
+    gap: 0;
+    padding: 0;
+    border-radius: var(--ui-control-height-sm);
+    background-color: var(--switch-track);
+  }
+  [data-scope="tabs"][data-part="indicator"] {
+    border: var(--ui-border-width) solid var(--switch-track);
+    border-radius: var(--ui-control-height-sm);
+    box-shadow: none;
+  }
+
+  /* 画面の上端に付ける、角のない棒 */
+  [data-scope="progress"][data-part="track"] {
+    height: calc(var(--ui-spacing) * 1.25);
+    border-radius: 0;
+  }
+}

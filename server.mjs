@@ -1,5 +1,5 @@
 // 使い方: node server.mjs path/to/reg.json [ポート番号]
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, extname, join, resolve } from "node:path";
 
@@ -18,12 +18,14 @@ const TYPES = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
 };
-const PAGES = {
-  "/": "index.html",
-  "/style.css": "style.css",
-  "/app.js": "app.js",
-  "/diff-worker.js": "diff-worker.js",
-};
+
+// ビルドした画面のファイル
+const DIST = join(import.meta.dirname, "dist");
+const pages = (await readdir(DIST, { recursive: true }).catch(() => [])).filter((path) => extname(path));
+if (!pages.includes("index.html")) {
+  console.error("画面がビルドされていません。先に pnpm install && pnpm build を実行してください");
+  process.exit(1);
+}
 
 // reg-cli を再実行したあと、ブラウザの再読み込みだけで新しい結果になるように、毎回読む
 async function readReport() {
@@ -40,7 +42,8 @@ async function readReport() {
 
 // 配信するのは、画面のファイルと、JSON に載っている画像だけ
 async function findFile(pathname) {
-  if (Object.hasOwn(PAGES, pathname)) return join(import.meta.dirname, "public", PAGES[pathname]);
+  const page = pathname === "/" ? "index.html" : pathname.slice(1);
+  if (pages.includes(page)) return join(DIST, page);
 
   const [, side, name] = pathname.match(/^\/image\/(before|after)\/(.+)$/) ?? [];
   if (!side) return;

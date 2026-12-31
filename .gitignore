@@ -1,2 +1,5 @@
+node_modules/
+dist/
 sample/
+sample2/
 .DS_Store
