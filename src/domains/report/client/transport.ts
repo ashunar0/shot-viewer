@@ -30,3 +30,6 @@ export const putDecisions = (change: Change) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(change),
   });
+
+/** GitHub への反映をやり直す */
+export const resendGithubStatus = () => request<{ ok: true }>("github-status", { method: "POST" });

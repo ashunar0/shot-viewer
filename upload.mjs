@@ -36,9 +36,15 @@ export async function upload(jsonPath, client, { headCommit, replacements = new 
     const { path, type } = files.get(hash);
     await client.putImage(hash, type, await readFile(path));
   });
-  await client.postJson(`/api/runs/${id}/finish`, {});
+  const url = client.urlOf(`/runs/${id}`);
+  const { githubStatus } = await client.postJson(`/api/runs/${id}/finish`, {}).catch((error) => {
+    if (error.code !== "GITHUB_UNAVAILABLE") throw error;
+    throw new Error(`結果は送信しましたが、GitHub にコミットの状態を付けられませんでした。画面から再送信できます: ${url}`);
+  });
   return {
-    url: client.urlOf(`/runs/${id}`),
+    url,
+    /** GitHub App が未設定なら "off" */
+    githubStatus,
     sent: missing.length,
     total: files.size,
     diffCount: images.length - report.passed.length,

@@ -6,8 +6,25 @@ import type {
   Review,
   RunSource,
   RunSummary,
+  ReviewState,
 } from "../../../../src/domains/report/rules";
 import { hashSchema } from "#/domains/image/rules";
+import type { CommitState } from "#/lib/github";
+import { reviewStateOf } from "../../../../src/domains/report/rules";
+
+const commitStateSchema = z.enum([
+  "success",
+  "failure",
+  "pending",
+]) satisfies z.ZodType<CommitState>;
+/** 差分があるときに、GitHub に付ける状態。差分がないときと、すべて承認したときは、常に success */
+const statesSchema = (standard: CommitState) =>
+  z
+    .strictObject({
+      unreviewed: commitStateSchema.default(standard),
+      rejected: commitStateSchema.default(standard),
+    })
+    .prefault({});
 
 const retentionDaysSchema = z.int().min(1).max(3650);
 
@@ -16,6 +33,14 @@ export const repositorySchema = z.strictObject({
   /** GitHub のリポジトリの ID。名前は、削除されたあとに他人が取得できるので使わない */
   id: z.string().regex(/^\d+$/, "リポジトリの ID を数字の文字列で指定してください"),
   mainBranch: z.string().min(1).default("main"),
+  /** GitHub に付ける状態（commit status）の名前。ruleset で必須にするときも、この名前を指定する */
+  statusName: z.string().min(1).max(100).default("shot-viewer"),
+  /** 差分があるときの状態。PR と main で分ける */
+  statuses: z
+    .strictObject({ pullRequest: statesSchema("failure"), main: statesSchema("success") })
+    .prefault({}),
+  /** PR の承認を、その PR を取り込んだ main の実行に引き継ぐ */
+  inheritApprovals: z.boolean().default(true),
   /** 実行を保存する日数。main の最新の実行は、期間が過ぎても残す */
   retentionDays: z
     .strictObject({
@@ -187,6 +212,7 @@ export const reviewSchema = z.object({
   decisions: z.array(decisionRecordSchema),
   canApprove: z.boolean(),
   newerRunId: z.string().nullable(),
+  isGithubOutdated: z.boolean(),
 }) satisfies z.ZodType<Review>;
 
 /** 一覧の 1 行 */
@@ -277,6 +303,44 @@ export const ImageNotFound = {
   message: "差分のない画像、またはこの実行にない画像が含まれています",
 } as const satisfies Failure;
 
+// GitHub への反映
+
+export type ReviewCounts = Record<ReviewState, number>;
+type ReviewedRun = { isMain: boolean; diffCount: number };
+
+/** GitHub に付ける状態。説明は公開されるので、承認した人の名前やメールアドレスは含めない */
+export const toCommitStatus = (
+  run: ReviewedRun,
+  counts: ReviewCounts | undefined,
+  { statuses }: Pick<Repository, "statuses">,
+) => {
+  const states = run.isMain ? statuses.main : statuses.pullRequest;
+  const review = counts && reviewStateOf(counts);
+  const images = `${run.diffCount} 枚`;
+  const status = {
+    none: { state: "success", description: "差分はありません" },
+    approved: { state: "success", description: `${images}の差分を承認済み` },
+    unreviewed: { state: states.unreviewed, description: `${images}に差分があります（未確認）` },
+    rejected: { state: states.rejected, description: "却下した差分があります" },
+  } as const;
+  const kind = review ?? "none";
+  return { kind, ...status[kind] };
+};
+type Status = ReturnType<typeof toCommitStatus>;
+
+/** runs.github_status の値。同じ状態を何度も送らないように、送った内容を記録する */
+export const statusKeyOf = ({ kind, state }: Status, statusName: string) =>
+  `${kind}/${state}/${statusName}`;
+/** 反映が必要だが、まだ一度も送っていない */
+export const NOT_SENT = "not-sent";
+
+/**
+ * 画面に「反映できませんでした」と表示するか。承認の状態だけを比べる。
+ * 設定の変更は、過去の実行には反映しないので、失敗とは扱わない
+ */
+export const isGithubOutdated = (githubStatus: string | null, { kind }: Pick<Status, "kind">) =>
+  githubStatus !== null && githubStatus.split("/")[0] !== kind;
+
 type DecisionRow = Omit<DecisionRecord, "decision" | "at"> & {
   decision: (typeof decisions)[number];
   at: Date;
@@ -285,12 +349,15 @@ type Viewer = { repositories: Repository[]; run: { repositoryId: string }; email
 
 /** 画面が読む、承認の状態 */
 export const toReview = (
-  { decisions: rows, newerRunId }: { decisions: DecisionRow[]; newerRunId: string | null },
+  {
+    decisions: rows,
+    ...rest
+  }: Omit<Review, "decisions" | "canApprove"> & { decisions: DecisionRow[] },
   { repositories, run, email }: Viewer,
 ): Review => ({
   decisions: rows.flatMap(({ decision, at, ...row }) =>
     decision === "none" ? [] : [{ ...row, decision, at: at.toISOString() }],
   ),
   canApprove: canApprove(settingsOf(repositories, run.repositoryId), email),
-  newerRunId,
+  ...rest,
 });

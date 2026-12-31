@@ -4,10 +4,11 @@ import { createWorker } from "hono-kit/worker";
 import { accessKeysOf, githubKeys, makeSessionUser } from "./auth";
 import { parseSettings } from "./config";
 import { wireDb } from "./db/index";
+import { makeGithub } from "./lib/github";
 import { crons, registerRoutes } from "./routes.gen";
 
 // 設定の誤りに、起動したときに気づけるようにする
-const { repositories } = parseSettings(workerEnv);
+const { appUrl, repositories, githubApp } = parseSettings(workerEnv);
 
 // リクエストごとに作ると、公開鍵を毎回取得することになる
 const accessKeys = accessKeysOf(workerEnv.ACCESS_TEAM_DOMAIN);
@@ -26,6 +27,9 @@ export const makeDeps = (env: Env) => ({
   }),
   githubKeys,
   repositories,
+  appUrl,
+  // 手元では送信元の署名を確認しないので、GitHub には送らない
+  github: IS_LOCAL || !githubApp ? undefined : makeGithub(githubApp),
 });
 
 export const buildApp = (deps = makeDeps, clock?: () => Date) => {

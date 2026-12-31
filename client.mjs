@@ -21,11 +21,11 @@ export function createClient({ server, env, cwd }) {
     const response = await fetchWithRetry(new URL(path, origin), { method, headers, body });
     if (response.ok) return response;
     const { error } = await response.json().catch(() => ({}));
-    throw new Error(
+    const message =
       response.status === 401
         ? `認証できません。${env.GITHUB_ACTIONS ? "--server の URL が正しいか確認してください" : "手元からの送信は、手元で起動したサーバーだけが受け付けます"}`
-        : `${origin} でエラーが発生しました（${method} ${path}: ${response.status} ${error?.message ?? ""}）`,
-    );
+        : `${origin} でエラーが発生しました（${method} ${path}: ${response.status} ${error?.message ?? ""}）`;
+    throw Object.assign(new Error(message), { code: error?.code });
   };
   return {
     urlOf: (path) => new URL(path, origin).href,

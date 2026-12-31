@@ -106,7 +106,13 @@ export const operate = async (
     deps,
   );
 
-type Sender = { claims?: JWTPayload; now?: Date; deps?: Partial<Deps> };
+type Sender = {
+  claims?: JWTPayload;
+  /** PR の最後のコミット */
+  headCommit?: string;
+  now?: Date;
+  deps?: Partial<Deps>;
+};
 
 /** CI として、送信用の API を呼び出す */
 export const send = async (path: string, body: unknown = {}, { claims, now, deps }: Sender = {}) =>
@@ -153,7 +159,7 @@ export const uploadRun = async (images: Record<string, string>, sender: Sender =
     })),
   );
   const { id, missing } = await (
-    await send("/api/runs", { images: input }, sender)
+    await send("/api/runs", { images: input, headCommit: sender.headCommit }, sender)
   ).json<{ id: string; missing: string[] }>();
   for (const content of new Set(Object.values(images))) {
     if (missing.includes(await hashOf(content))) await sendImage(content, { now: sender.now });

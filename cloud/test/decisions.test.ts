@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
+import { countReviews } from "#/domains/run/index";
 import type { Review, RunSummary } from "../../src/domains/report/rules";
 import {
   accessToken,
@@ -46,6 +48,7 @@ describe("承認・却下・取り消し", () => {
       })),
       canApprove: true,
       newerRunId: null,
+      isGithubOutdated: false,
     });
     expect(await listStateOf(id)).toBe("unreviewed");
 
@@ -247,11 +250,19 @@ describe("保護", () => {
 });
 
 it("一覧の集計では、差分のない画像を読まない", async () => {
-  const { results } = await env.DB.prepare(
-    `EXPLAIN QUERY PLAN SELECT count(*) FROM run_images
-     WHERE run_id IN (SELECT value FROM json_each('["1"]')) AND "run_images"."kind" <> 'passed'`,
-  ).all<{ detail: string }>();
-  expect(results.map(({ detail }) => detail).join()).toContain("run_images_diffs");
+  const queries: { sql: string; params: unknown[] }[] = [];
+  const logger = {
+    logQuery: (sql: string, params: unknown[]) => void queries.push({ sql, params }),
+  };
+  await countReviews(drizzle(env.DB, { logger }), ["1"]);
+  const [query] = queries;
+  const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${query!.sql}`)
+    .bind(...query!.params)
+    .all<{ detail: string }>();
+  const plan = results.map(({ detail }) => detail).join("\n");
+  expect(plan).toMatch(/SEARCH run_images USING INDEX run_images_diffs/);
+  expect(plan).toMatch(/SEARCH decisions USING INDEX/);
+  expect(plan).not.toMatch(/SCAN (run_images|decisions|runs)/);
 });
 
 async function login() {

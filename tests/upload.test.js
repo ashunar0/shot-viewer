@@ -19,6 +19,7 @@ let received;
 let saved;
 let tokenRequests;
 let tokenSeconds;
+let finishFailures;
 
 // 受け取った画像を覚えておく、送信先の代わりのサーバー
 beforeAll(async () => {
@@ -54,7 +55,8 @@ beforeAll(async () => {
       saved.set(req.url.split("/").at(-1), { body, type: req.headers["content-type"] });
       return reply(200, { ok: true });
     }
-    reply(200, { ok: true });
+    if (finishFailures-- > 0) return reply(502, { error: { code: "GITHUB_UNAVAILABLE", message: "" } });
+    reply(200, { ok: true, githubStatus: "synced" });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   address = `http://127.0.0.1:${server.address().port}`;
@@ -70,6 +72,7 @@ beforeEach(() => {
   saved = new Map();
   tokenRequests = [];
   tokenSeconds = 300;
+  finishFailures = 0;
 });
 
 const clientFor = (server, env = {}) =>
@@ -99,7 +102,7 @@ test("一覧を送り、サーバーにない画像だけを 1 回ずつ送る",
   const path = await writeReport("reg.json", items);
   const first = await upload(path, clientFor(address));
 
-  expect(first).toEqual({ url: `${address}/runs/1`, sent: 4, total: 4, diffCount: 3 });
+  expect(first).toEqual({ url: `${address}/runs/1`, githubStatus: "synced", sent: 4, total: 4, diffCount: 3 });
   expect(received.input).toEqual({
     images: [
       { kind: "changed", name: "a.png", before: hashOf("before a"), after: hashOf("after a") },
@@ -135,6 +138,16 @@ test("認証できない場合と、接続できない場合は、エラーに�
   await expect(upload(path, clientFor("http://127.0.0.1:1"))).rejects.toThrow("接続できません");
   const env = { ACTIONS_ID_TOKEN_REQUEST_URL: undefined };
   await expect(upload(path, clientFor(address, env))).rejects.toThrow("id-token: write");
+});
+
+test("GitHub への反映だけが失敗したら、やり直す。それでも失敗したら、結果の URL を示してエラーにする", async () => {
+  const path = await writeReport("reg.json", items);
+  finishFailures = 2;
+  expect((await upload(path, clientFor(address))).githubStatus).toBe("synced");
+  expect(received.filter((line) => line === "POST /api/runs")).toHaveLength(4); // 開始 1 回と、完了 3 回
+
+  finishFailures = 3;
+  await expect(upload(path, clientFor(address))).rejects.toThrow(`画面から再送信できます: ${address}/runs/1`);
 });
 
 test("OIDC トークンは使い回し、期限が近ければ取得し直す", async () => {

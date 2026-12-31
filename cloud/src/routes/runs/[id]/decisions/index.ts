@@ -1,6 +1,6 @@
 import { createHandler, NotFound, requireAuth, requireSameOrigin } from "hono-kit";
 import { z } from "zod";
-import { decide, findReview } from "#/domains/run/index";
+import { decide, findReview, syncGithubStatus } from "#/domains/run/index";
 import {
   decisionInputSchema,
   ImageNotFound,
@@ -24,6 +24,9 @@ export const PUT = createHandler(
     const target = { runId: param.id, email, now: c.get("now") };
     const result = await decide(db, repositories, target, json);
     if (!result.ok) return result;
+    // 失敗しても、承認は保存できている。画面には isGithubOutdated で知らせる
+    const synced = await syncGithubStatus(db, c.var.deps, result.value);
+    if (!synced.ok) console.warn(JSON.stringify({ kind: "status-not-synced", run: param.id }));
     const review = await findReview(db, result.value, json.names);
     return toReview(review, { repositories, run: result.value, email });
   },

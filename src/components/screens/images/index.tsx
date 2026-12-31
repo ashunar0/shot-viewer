@@ -96,6 +96,7 @@ export function ImagesScreen({
           <Link href={`/runs/${review.newerRunId}`} className="text-accent-fg">新しい実行を表示</Link>
         </Alert>
       )}
+      {review?.isGithubOutdated && <GithubAlert onResend={review.resend} />}
       {review && subjects.length > 0 && (
         <ReviewBar
           unreviewedCount={unreviewed.length}
@@ -130,6 +131,30 @@ export function ImagesScreen({
         ))}
       </div>
     </main>
+  );
+}
+
+/** 承認の状態と、GitHub のコミットの状態が違うときに表示する */
+function GithubAlert({ onResend }: { onResend: () => Promise<void> }) {
+  const [isSending, setIsSending] = useState(false);
+  const resend = async () => {
+    setIsSending(true);
+    await onResend();
+    setIsSending(false);
+  };
+  return (
+    <Alert
+      tone="danger"
+      className="mt-6"
+      title="GitHub に反映できませんでした"
+      actions={
+        <Button size="sm" emphasis="outline" loading={isSending} onClick={resend}>
+          再送信
+        </Button>
+      }
+    >
+      承認の内容は保存済みです。GitHub のコミットの状態だけが、反映前のままになっています。
+    </Alert>
   );
 }
 

@@ -52,6 +52,8 @@ const showSaveError = (error: unknown) => {
   toaster.error({ id, title: "保存できませんでした" });
 };
 
+const showGithubError = () => toaster.error({ id: "github-error", title: "GitHub に反映できませんでした" });
+
 const nameOf = ({ component, state }: Subject) => (state ? `${component} : ${state}` : component);
 
 /** コンポーネントごとの、選択中の条件。キーは Subject の id */
@@ -78,7 +80,7 @@ function Screens({ report }: { report: Report }) {
   }, [report, subjects]);
   const itemOf = (target: Subject) => selection[target.id] ?? initialItems.get(target)!;
 
-  const review = useReview(report.review, showSaveError);
+  const review = useReview(report.review, { onSaveError: showSaveError, onGithubError: showGithubError });
   /** 状態が変わる画像だけを対象にする。「取り消し」で、もとから承認済みの画像まで取り消さない */
   const decide = (targets: Subject[], decision: Decision | "none", title: string, description?: string) => {
     if (!review) return;

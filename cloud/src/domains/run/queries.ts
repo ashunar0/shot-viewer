@@ -16,8 +16,16 @@ import {
 } from "drizzle-orm";
 import type { Db } from "#/db/index";
 import { decisionsTable, runImagesTable, runsTable } from "#/db/schema";
-import type { ReviewState } from "../../../../src/domains/report/rules";
-import { toScope, type DecisionInput, type Expiry, type PreviousInput, type Side } from "./rules";
+import { reviewStateOf } from "../../../../src/domains/report/rules";
+import {
+  isGithubOutdated,
+  toScope,
+  type DecisionInput,
+  type Expiry,
+  type PreviousInput,
+  type ReviewCounts,
+  type Side,
+} from "./rules";
 
 // D1 の 1 回のクエリに渡せる値は 100 個までなので、JSON にまとめて渡す
 export const isIn = (column: AnyColumn, values: string[]) =>
@@ -95,8 +103,8 @@ export const findBaseline = async (db: Db, repositoryId: string, commits: string
 const scopeOf = sql<string>`CASE WHEN ${runsTable.pullRequest} IS NULL
   THEN 'commit/' || ${runsTable.commit} ELSE 'pr/' || ${runsTable.pullRequest} END`;
 
-/** 同じ範囲で、最後に完了した実行 */
-export const findLatestRun = (db: Db, repositoryId: string, scope: string) =>
+/** 同じ範囲で、最後に完了した実行。commit を渡すと、そのコミットの実行だけから探す */
+export const findLatestRun = (db: Db, repositoryId: string, scope: string, commit?: string) =>
   db
     .select()
     .from(runsTable)
@@ -104,6 +112,7 @@ export const findLatestRun = (db: Db, repositoryId: string, scope: string) =>
       and(
         eq(runsTable.repositoryId, repositoryId),
         eq(scopeOf, scope),
+        commit ? eq(runsTable.commit, commit) : undefined,
         isNotNull(runsTable.finishedAt),
       ),
     )
@@ -157,8 +166,17 @@ export const findReview = async (db: Db, run: typeof runsTable.$inferSelect, nam
     listDecisions(db, run.id, names),
     findLatestRun(db, run.repositoryId, toScope(run)),
   ]);
-  const isNewer = latest && latest.createdAt > run.createdAt;
-  return { decisions, newerRunId: isNewer ? latest.id : null };
+  const newer = latest && latest.createdAt > run.createdAt ? latest : undefined;
+  // GitHub の状態は PR の最後のコミットに付くので、古い実行の画面でも、新しい実行の状態を調べる
+  const target = newer ?? (await findRun(db, run.id));
+  const counts = target && (await countReviews(db, [target.id])).get(target.id);
+  return {
+    decisions,
+    newerRunId: newer?.id ?? null,
+    isGithubOutdated:
+      !!target &&
+      isGithubOutdated(target.githubStatus, { kind: (counts && reviewStateOf(counts)) ?? "none" }),
+  };
 };
 
 /** 実行ごとの、未確認・却下・承認済みの画像の数。差分のない実行は含まない */
@@ -176,9 +194,7 @@ export const countReviews = async (db: Db, runIds: string[]) => {
     .leftJoin(decisionsTable, matchesDecision)
     .where(and(isIn(runImagesTable.runId, runIds), isDiff))
     .groupBy(runImagesTable.runId);
-  return new Map<string, Record<ReviewState, number>>(
-    rows.map(({ runId, ...counts }) => [runId, counts]),
-  );
+  return new Map<string, ReviewCounts>(rows.map(({ runId, ...counts }) => [runId, counts]));
 };
 
 /** 名前のうち、実行の差分のある画像に含まれる数 */
@@ -197,6 +213,7 @@ export const listDecidedHashes = (
   repositoryId: string,
   scope: string,
   images: PreviousInput["images"],
+  decisions: ("approved" | "rejected")[],
 ) =>
   db.all<{ name: string; hash: string }>(sql`
     SELECT name, hash FROM (
@@ -209,7 +226,7 @@ export const listDecidedHashes = (
         AND ${decisionsTable.scope} = ${scope}
         AND ${decisionsTable.name} = input.value ->> 'name'
         AND ${decisionsTable.beforeHash} = coalesce(input.value ->> 'before', '')
-      WHERE ${decisionsTable.decision} <> 'none' AND ${decisionsTable.afterHash} <> ''
+      WHERE ${isIn(decisionsTable.decision, decisions)} AND ${decisionsTable.afterHash} <> ''
     ) WHERE rank = 1
   `);
 

@@ -62,7 +62,7 @@ it("送信した結果を、画面が読む形で返す", async () => {
       pullRequest: null,
       createdAt: expect.any(String) as string,
     },
-    review: { decisions: [], canApprove: true, newerRunId: null },
+    review: { decisions: [], canApprove: true, newerRunId: null, isGithubOutdated: false },
   });
   const before = await image(id, "before", "sub/日本語 100% #1.png");
   expect(before.headers.get("Content-Type")).toBe("image/png");

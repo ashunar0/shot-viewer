@@ -16,10 +16,12 @@ export const insertRunImages = (db: Db, runId: string, images: RunImage[]) => {
   `);
 };
 
-export const finishRunRow = (db: Db, id: string, now: Date) =>
+type Finished = { now: Date; githubStatus: string | null };
+
+export const finishRunRow = (db: Db, id: string, { now, githubStatus }: Finished) =>
   db
     .update(runsTable)
-    .set({ finishedAt: now })
+    .set({ finishedAt: now, githubStatus })
     .where(and(eq(runsTable.id, id), isNull(runsTable.finishedAt)));
 
 export const deleteRunImagesIn = (db: Db, runIds: SQLWrapper) =>
@@ -67,3 +69,27 @@ export const saveDecisions = (
 
 export const deleteOrphanedDecisions = (db: Db) =>
   db.delete(decisionsTable).where(isOrphanedDecision(db));
+
+export const setGithubStatus = (db: Db, id: string, githubStatus: string | null) =>
+  db.update(runsTable).set({ githubStatus }).where(eq(runsTable.id, id));
+
+/** PR の承認のうち、実行の差分と一致するものを、実行の範囲にコピーする。すでに操作した画像は変えない */
+export const copyApprovals = (db: Db, run: typeof runsTable.$inferSelect, pullRequest: number) =>
+  db
+    .insert(decisionsTable)
+    .select(
+      sql`
+        SELECT ${run.repositoryId}, ${toScope(run)}, ${decisionsTable.name},
+          ${decisionsTable.beforeHash}, ${decisionsTable.afterHash}, ${decisionsTable.decision},
+          ${decisionsTable.decidedBy}, ${decisionsTable.decidedAt}, ${pullRequest}
+        FROM ${runImagesTable}
+        JOIN ${decisionsTable} ON ${decisionsTable.repositoryId} = ${run.repositoryId}
+          AND ${decisionsTable.scope} = ${toScope({ ...run, pullRequest })}
+          AND ${decisionsTable.name} = ${runImagesTable.name}
+          AND ${decisionsTable.beforeHash} = coalesce(${runImagesTable.beforeHash}, '')
+          AND ${decisionsTable.afterHash} = coalesce(${runImagesTable.afterHash}, '')
+        WHERE ${runImagesTable.runId} = ${run.id} AND ${runImagesTable.kind} <> 'passed'
+          AND ${decisionsTable.decision} = 'approved'
+      `,
+    )
+    .onConflictDoNothing();

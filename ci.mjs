@@ -1,7 +1,7 @@
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { createClient, fetchWithRetry, git, mapLimit } from "./client.mjs";
+import { createClient, git, mapLimit } from "./client.mjs";
 import { IMAGE_TYPES, typeOf } from "./server.mjs";
 import { compareImages } from "./compare.mjs";
 import { usePreviousImages } from "./previous.mjs";
@@ -39,7 +39,7 @@ export async function runCi(shotsDir, { server, matchingThreshold, thresholdPixe
     const result = await upload(json, client, { headCommit: event.pull_request?.head.sha, replacements });
     log(`画像 ${result.total} 枚のうち、サーバーにない ${result.sent} 枚を送信しました`);
     log(result.url);
-    await setCommitStatus({ env, event, log, url: result.url, description: describe(result.diffCount, baseline) });
+    if (result.githubStatus === "off") log("サーバーに GitHub App が設定されていないため、コミットの状態は付けません");
     return result;
   } finally {
     await rm(work, { recursive: true, force: true });
@@ -87,27 +87,4 @@ async function prepareBaseline(images, { client, before, after, shots }) {
     return isSame ? 0 : 1;
   });
   return downloads.reduce((sum, count) => sum + count, 0);
-}
-
-const describe = (diffCount, baseline) => {
-  if (!baseline) return `比較元がないため、${diffCount} 枚を登録しました`;
-  return diffCount ? `${diffCount} 枚に差分があります（未確認）` : "差分はありません";
-};
-
-async function setCommitStatus({ env, event, log, url, description }) {
-  if (!env.GITHUB_TOKEN) return log("GITHUB_TOKEN がないため、コミットの状態は付けません");
-  // PR では、GitHub が作るマージコミットではなく、PR の最後のコミットに付ける
-  const commit = event.pull_request?.head.sha ?? env.GITHUB_SHA;
-  const response = await fetchWithRetry(
-    new URL(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/statuses/${commit}`),
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
-      // 承認の画面ができるまでは、差分があっても成功にする。失敗にすると、PR を成功に変える方法がない
-      body: JSON.stringify({ state: "success", context: "shot-viewer", target_url: url, description }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`コミットの状態を付けられません（${response.status}）。ワークフローの permissions に statuses: write を追加してください`);
-  }
 }

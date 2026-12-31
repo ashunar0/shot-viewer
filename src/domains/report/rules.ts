@@ -36,6 +36,8 @@ export type Review = {
   canApprove: boolean;
   /** 同じ PR の、より新しい実行 */
   newerRunId: string | null;
+  /** 承認の状態を、GitHub に反映できていない */
+  isGithubOutdated: boolean;
 };
 
 export type ReviewState = "unreviewed" | Decision;

@@ -14,6 +14,6 @@ export const POST = createHandler(
     },
   },
   async (c, { json }) => ({
-    images: await findPreviousImages(c.var.deps.db, c.var.source, json),
+    images: await findPreviousImages(c.var.deps.db, c.var.deps, c.var.source, json),
   }),
 );
