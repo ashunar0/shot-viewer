@@ -149,3 +149,42 @@ export function describeChanges(subject: Subject) {
   const changes = counts.map(({ kind, count }) => `${count} 条件で${kindLabels[kind]}`).join("、");
   return total ? `${total} 条件のうち ${changes}` : changes;
 }
+
+export type Decisions = ReadonlyMap<string, DecisionRecord>;
+
+export const reviewStateLabels: Record<ReviewState, string> = {
+  unreviewed: "未確認",
+  rejected: "却下",
+  approved: "承認済み",
+};
+
+export type SubjectReview = {
+  state: ReviewState;
+  /** 未確認の画像 */
+  unreviewed: ReportItem[];
+  /** 最後の承認または却下。未確認なら undefined */
+  last?: DecisionRecord;
+};
+
+/** コンポーネントの状態。画像の状態から決める */
+export function reviewSubject({ items }: Subject, decisions: Decisions): SubjectReview {
+  const unreviewed = items.filter(({ name }) => !decisions.has(name));
+  const records = items.flatMap(({ name }) => decisions.get(name) ?? []);
+  const countOf = (decision: Decision) => records.filter((record) => record.decision === decision).length;
+  const state = reviewStateOf({
+    unreviewed: unreviewed.length,
+    rejected: countOf("rejected"),
+    approved: countOf("approved"),
+  })!;
+  if (state === "unreviewed") return { state, unreviewed };
+  const last = records.filter(({ decision }) => decision === state).toSorted((a, b) => b.at.localeCompare(a.at))[0];
+  return { state, unreviewed, last };
+}
+
+/** 次の未確認のコンポーネント。最後まで進んだら、先頭に戻って探す */
+export function nextUnreviewed(subjects: Subject[], current: Subject, decisions: Decisions) {
+  const index = subjects.indexOf(current);
+  return [...subjects.slice(index + 1), ...subjects.slice(0, index)].find(
+    (subject) => reviewSubject(subject, decisions).state === "unreviewed",
+  );
+}

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Alert, Badge, Card, Link } from "@design-css/react";
-import { kindLabels, type ReportItem, type Subject } from "../../../domains/report/rules";
+import { kindLabels, type Decision, type ReportItem, type Subject, type SubjectReview } from "../../../domains/report/rules";
 import { routeHref } from "../../../lib/useRoute";
 import { Comparison, initialMode, scrollToFirstSpot, type DiffMode } from "../../widgets/comparison";
 import { useComparison, type ComparisonData } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
 import { DiffTools } from "../../widgets/diffTools";
+import { ReviewActions } from "../../widgets/review";
 import { SubjectChanges, SubjectName } from "../../widgets/subjectName";
 
 type ImageCardProps = {
@@ -15,9 +16,22 @@ type ImageCardProps = {
   isVisible: boolean;
   onSelect: (item: ReportItem) => void;
   onOpen: (item: ReportItem) => void;
+  /** npx shot-viewer では undefined */
+  review?: SubjectReview;
+  canApprove: boolean;
+  onDecide: (decision: Decision | "none") => void;
 };
 
-export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageCardProps) {
+export function ImageCard({
+  subject,
+  item,
+  isVisible,
+  onSelect,
+  onOpen,
+  review,
+  canApprove,
+  onDecide,
+}: ImageCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
@@ -61,6 +75,15 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageC
             mode && <DiffTools mode={mode} onChange={(next) => setChanged({ data, mode: next })} />
           )}
         </div>
+        {review && (
+          <ReviewActions
+            subject={subject}
+            review={review}
+            canApprove={canApprove}
+            isReady={loaded?.item === item && !!data}
+            onDecide={onDecide}
+          />
+        )}
       </Card.Header>
       <Card.Body>
         {/* 見出しと画像を同じ枠に入れ、スクロールバーが幅を取っても中央の線をそろえる。

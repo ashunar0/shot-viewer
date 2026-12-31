@@ -1,16 +1,23 @@
-import { Badge, Button, Link } from "@design-css/react";
+import { useState } from "react";
+import { Alert, Badge, Button, Link } from "@design-css/react";
+import type { ReviewController } from "../../../domains/report/client/useReview";
 import {
   isPartial,
   kindLabels,
   kinds,
+  reviewSubject,
+  type Decision,
   type ReportItem,
   type RunSource,
   type Subject,
+  type SubjectReview,
   type Summary,
 } from "../../../domains/report/rules";
 import { RunSourceText } from "../../widgets/runSource";
 import { SubjectName } from "../../widgets/subjectName";
+import { ReviewBadge } from "../../widgets/review";
 import { ImageCard } from "./imageCard";
+import { ReviewBar } from "./reviewBar";
 
 type ImagesScreenProps = {
   summary: Summary;
@@ -22,11 +29,33 @@ type ImagesScreenProps = {
   itemOf: (subject: Subject) => ReportItem;
   onSelect: (subject: Subject, item: ReportItem) => void;
   onOpen: (item: ReportItem) => void;
+  /** 承認の状態。npx shot-viewer では undefined */
+  review?: ReviewController;
+  onDecide: (subject: Subject, decision: Decision | "none") => void;
+  /** 未確認のコンポーネントをすべて承認する */
+  onApproveAll: (subjects: Subject[]) => void;
 };
 
 /** 差分のあるコンポーネントの一覧 */
-export function ImagesScreen({ summary, run, isVisible, itemOf, onSelect, onOpen }: ImagesScreenProps) {
+export function ImagesScreen({
+  summary,
+  run,
+  isVisible,
+  itemOf,
+  onSelect,
+  onOpen,
+  review,
+  onDecide,
+  onApproveAll,
+}: ImagesScreenProps) {
   const { subjects, subjectCount, itemCount, imageCount } = summary;
+  const [isFiltered, setIsFiltered] = useState(false);
+  const rows = subjects.map((subject) => ({
+    subject,
+    review: review && reviewSubject(subject, review.decisions),
+  }));
+  const unreviewed = rows.filter((row) => row.review?.state === "unreviewed");
+  const shown = isFiltered ? unreviewed : rows;
   return (
     <main className="mx-auto max-w-350 px-8 pt-10 pb-20">
       {run && (
@@ -61,13 +90,32 @@ export function ImagesScreen({ summary, run, isVisible, itemOf, onSelect, onOpen
           )}
         </dl>
       </header>
-      {subjects.length ? (
-        <Overview subjects={subjects} />
+      {review?.newerRunId && (
+        <Alert tone="info" className="mt-6">
+          新しい実行があります。
+          <Link href={`/runs/${review.newerRunId}`} className="text-accent-fg">新しい実行を表示</Link>
+        </Alert>
+      )}
+      {review && subjects.length > 0 && (
+        <ReviewBar
+          unreviewedCount={unreviewed.length}
+          imageCount={unreviewed.reduce((sum, row) => sum + (row.review?.unreviewed.length ?? 0), 0)}
+          total={subjects.length}
+          canApprove={review.canApprove}
+          isFiltered={isFiltered}
+          onFilter={setIsFiltered}
+          onApproveAll={() => onApproveAll(unreviewed.map(({ subject }) => subject))}
+        />
+      )}
+      {shown.length ? (
+        <Overview rows={shown} />
       ) : (
-        <p className="py-7 text-center text-fg-muted">差分はありません。</p>
+        <p className="py-7 text-center text-fg-muted">
+          {subjects.length ? "未確認の差分はありません。" : "差分はありません。"}
+        </p>
       )}
       <div className="space-y-6">
-        {subjects.map((subject) => (
+        {shown.map(({ subject, review: subjectReview }) => (
           <ImageCard
             key={subject.id}
             subject={subject}
@@ -75,6 +123,9 @@ export function ImagesScreen({ summary, run, isVisible, itemOf, onSelect, onOpen
             isVisible={isVisible}
             onSelect={(item) => onSelect(subject, item)}
             onOpen={onOpen}
+            review={subjectReview}
+            canApprove={!!review?.canApprove}
+            onDecide={(decision) => onDecide(subject, decision)}
           />
         ))}
       </div>
@@ -90,21 +141,25 @@ const Count = ({ label, value }: { label: string; value: number }) => (
 );
 
 /** スクロールしなくても、差分のあるコンポーネントがすべてわかるように、名前を並べる */
-function Overview({ subjects }: { subjects: Subject[] }) {
+function Overview({ rows }: { rows: { subject: Subject; review?: SubjectReview }[] }) {
   return (
     <nav aria-labelledby="overview" className="py-6">
       <h2 id="overview" className="mb-2.5 font-semibold">
         差分のあるコンポーネント
       </h2>
       <ul className="flex flex-wrap gap-2">
-        {subjects.map((subject) => (
+        {rows.map(({ subject, review }) => (
           <li key={subject.id}>
             <Button asChild emphasis="outline" size="sm" className="font-normal">
               <a href={`#${encodeURIComponent(subject.id)}`}>
                 <span>
                   <SubjectName subject={subject} />
                 </span>
-                <OverviewCount subject={subject} />
+                {review && review.state !== "unreviewed" ? (
+                  <ReviewBadge state={review.state} />
+                ) : (
+                  <OverviewCount subject={subject} />
+                )}
               </a>
             </Button>
           </li>

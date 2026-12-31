@@ -1,5 +1,6 @@
 import { Badge, Card, Link, Table } from "@design-css/react";
 import type { RunSummary } from "../../../domains/report/rules";
+import { ReviewBadge } from "../../widgets/review";
 import { formatDate, shortCommit } from "../../widgets/runSource";
 
 /** 実行の一覧。新しい順 */
@@ -20,6 +21,7 @@ export function RunsScreen({ runs }: { runs: RunSummary[] }) {
                   <Table.Head>ブランチ</Table.Head>
                   <Table.Head>コミット</Table.Head>
                   <Table.Head>差分</Table.Head>
+                  <Table.Head>確認</Table.Head>
                   <Table.Head>画像</Table.Head>
                 </Table.Row>
               </Table.Header>
@@ -44,6 +46,7 @@ export function RunsScreen({ runs }: { runs: RunSummary[] }) {
                         <span className="text-fg-muted">なし</span>
                       )}
                     </Table.Cell>
+                    <Table.Cell>{run.review && <ReviewBadge state={run.review} />}</Table.Cell>
                     <Table.Cell>{run.imageCount} 枚</Table.Cell>
                   </Table.Row>
                 ))}

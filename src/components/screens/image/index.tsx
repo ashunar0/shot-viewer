@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Alert, IconButton, Progress, Tabs } from "@design-css/react";
-import type { ReportItem, Subject } from "../../../domains/report/rules";
+import type { ReviewController } from "../../../domains/report/client/useReview";
+import { reviewSubject, type Decision, type ReportItem, type Subject } from "../../../domains/report/rules";
 import { useKeys } from "../../../lib/useKeys";
 import { routeHref, type View } from "../../../lib/useRoute";
 import { Hint } from "../../shared/hint";
 import { BackToListIcon, NextIcon, PreviousIcon } from "../../shared/icons";
 import { useComparison } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
+import { ReviewActions } from "../../widgets/review";
 import { SubjectChanges, SubjectName } from "../../widgets/subjectName";
 import { Stage } from "./stage";
 
@@ -23,6 +25,11 @@ type ImageScreenProps = {
   /** 前後のコンポーネントに移動する */
   onMove: (step: number) => void;
   onBack: () => void;
+  /** 承認の状態。npx shot-viewer では undefined */
+  review?: ReviewController;
+  /** 未確認のコンポーネントの数 */
+  unreviewedCount?: number;
+  onDecide: (decision: Decision | "none") => void;
 };
 
 /** 1 つのコンポーネントの、変更前と変更後の比較 */
@@ -36,6 +43,9 @@ export function ImageScreen({
   onSelect,
   onMove,
   onBack,
+  review,
+  unreviewedCount,
+  onDecide,
 }: ImageScreenProps) {
   const loaded = useComparison(item);
   const [isDiffOn, setIsDiffOn] = useState(true); // 次の画像にも引き継ぐ
@@ -44,7 +54,14 @@ export function ImageScreen({
     const next = subject.items[subject.items.indexOf(item) + step];
     if (next) onSelect(next);
   };
+  const subjectReview = review && reviewSubject(subject, review.decisions);
+  const isReady = loaded?.item === item && !!loaded.data;
+  // 押し続けたときに、見ていない画像まで承認しないようにする
+  const decideByKey = (decision: Decision) => (isRepeat: boolean) => {
+    if (!isRepeat && isReady && review?.canApprove && subjectReview?.state === "unreviewed") onDecide(decision);
+  };
   useKeys({
+    ...(review && { a: decideByKey("approved"), d: decideByKey("rejected") }),
     ArrowLeft: () => onMove(-1),
     ArrowRight: () => onMove(1),
     // ↑ ↓ だけでは、縦に長い画像のスクロールと重なる
@@ -99,18 +116,35 @@ export function ImageScreen({
             <Tabs.Trigger value="1up">1 up</Tabs.Trigger>
             <Tabs.Trigger value="2up">2 up</Tabs.Trigger>
           </Tabs.List>
-          <nav className="flex justify-end gap-1.5">
-            <Hint text="前のコンポーネント" keyName="←">
-              <IconButton label="前のコンポーネント" size="sm" emphasis="outline" round disabled={position === 1} onClick={() => onMove(-1)}>
-                <PreviousIcon />
-              </IconButton>
-            </Hint>
-            <Hint text="次のコンポーネント" keyName="→">
-              <IconButton label="次のコンポーネント" size="sm" emphasis="outline" round disabled={position === total} onClick={() => onMove(1)}>
-                <NextIcon />
-              </IconButton>
-            </Hint>
-          </nav>
+          <div className="flex items-center justify-end gap-5">
+            {review && subjectReview && (
+              <>
+                <p className="shrink-0">
+                  未確認 <b>{unreviewedCount}</b> 件
+                </p>
+                <ReviewActions
+                  subject={subject}
+                  review={subjectReview}
+                  canApprove={review.canApprove}
+                  isReady={isReady}
+                  hasKeys
+                  onDecide={onDecide}
+                />
+              </>
+            )}
+            <nav className="flex gap-1.5">
+              <Hint text="前のコンポーネント" keyName="←">
+                <IconButton label="前のコンポーネント" size="sm" emphasis="outline" round disabled={position === 1} onClick={() => onMove(-1)}>
+                  <PreviousIcon />
+                </IconButton>
+              </Hint>
+              <Hint text="次のコンポーネント" keyName="→">
+                <IconButton label="次のコンポーネント" size="sm" emphasis="outline" round disabled={position === total} onClick={() => onMove(1)}>
+                  <NextIcon />
+                </IconButton>
+              </Hint>
+            </nav>
+          </div>
         </div>
       </header>
       <Tabs.Content value={shownView} aria-busy={loaded?.item !== item}>
