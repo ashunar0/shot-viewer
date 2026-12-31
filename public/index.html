@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>画像の比較</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <nav class="sidebar" aria-label="画像の一覧">
+      <input id="filter" type="search" placeholder="画像名で絞り込み" aria-label="画像名で絞り込み" autocomplete="off" />
+      <div id="list"></div>
+      <p id="total"></p>
+    </nav>
+
+    <main>
+      <header class="toolbar">
+        <h1 id="name"></h1>
+        <div class="group">
+          <button data-action="previousSpot" aria-label="前の差分" title="前の差分（←）">←</button>
+          <output id="spot-count"></output>
+          <button data-action="nextSpot" aria-label="次の差分" title="次の差分（→）">→</button>
+        </div>
+        <div class="group needs-pair">
+          <button data-set="view=2up" title="変更前と変更後を横に並べる（2）">2up</button>
+          <button data-set="view=1up" title="変更前と変更後を重ねて切り替える（1）">1up</button>
+        </div>
+        <div class="group">
+          <button class="needs-pair" data-toggle="highlight" title="差分を強調（D）">強調</button>
+          <button class="needs-pair" data-toggle="blink" title="変更前と変更後を交互に表示（B）">点滅</button>
+          <button data-toggle="loupe" title="拡大鏡（M）">拡大鏡</button>
+        </div>
+        <div class="group">
+          <button data-action="zoomOut" aria-label="縮小" title="縮小（-）">−</button>
+          <output id="zoom"></output>
+          <button data-action="zoomIn" aria-label="拡大" title="拡大（+）">＋</button>
+          <button data-set="zoom=fit" title="幅に合わせる（0）">幅に合わせる</button>
+        </div>
+        <button data-action="showKeys" title="キーボードショートカット（?）" aria-label="キーボードショートカット">?</button>
+      </header>
+
+      <div class="labels">
+        <div class="before"><button data-set="side=before">変更前</button> <span id="size-before"></span></div>
+        <div class="after"><button data-set="side=after">変更後</button> <span id="size-after"></span></div>
+      </div>
+
+      <div class="viewer">
+        <div id="stage" tabindex="-1">
+          <div class="canvas">
+            <div class="panes">
+              <div class="pane before"><div class="sheet"></div></div>
+              <div class="pane after"><div class="sheet"></div></div>
+            </div>
+          </div>
+        </div>
+        <div id="ruler" aria-hidden="true"></div>
+        <p id="message" role="status"></p>
+      </div>
+    </main>
+
+    <div id="loupe" aria-hidden="true">
+      <figure class="before"><canvas></canvas><figcaption>変更前</figcaption></figure>
+      <figure class="after"><canvas></canvas><figcaption>変更後</figcaption></figure>
+    </div>
+
+    <dialog id="keys" aria-labelledby="keys-title">
+      <h2 id="keys-title">キーボードショートカット</h2>
+      <dl>
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>前の画像・次の画像</dd></div>
+        <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>前の差分・次の差分</dd></div>
+        <div><dt><kbd>2</kbd> <kbd>1</kbd></dt><dd>2up・1up</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>変更前と変更後の切り替え（1up）</dd></div>
+        <div><dt><kbd>D</kbd></dt><dd>差分を強調</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>点滅</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>拡大鏡</dd></div>
+        <div><dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>拡大・縮小</dd></div>
+        <div><dt><kbd>0</kbd></dt><dd>幅に合わせる</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>画像名で絞り込み</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>キーボードショートカット</dd></div>
+      </dl>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
+  </body>
+</html>
