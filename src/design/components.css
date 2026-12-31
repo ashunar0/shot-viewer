@@ -1,4 +1,4 @@
-/* design.css の値だけでは Chromatic の見た目にならないコンポーネントの CSS */
+/* design.css の値だけでは表せない、コンポーネントの見た目 */
 
 @layer ui.design {
   /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */

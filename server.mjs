@@ -1,94 +1,126 @@
-// 使い方: node server.mjs path/to/reg.json [ポート番号]
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-const [jsonPath, port = "4400"] = process.argv.slice(2);
-if (!jsonPath) {
-  console.error("使い方: node server.mjs path/to/reg.json [ポート番号]");
-  process.exit(1);
-}
-
-const TYPES = {
+const PAGE_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+};
+const IMAGE_TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".bmp": "image/bmp",
   ".webp": "image/webp",
 };
+const typeOf = (types, path) => types[extname(path).toLowerCase()];
 
-// ビルドした画面のファイル
-const DIST = join(import.meta.dirname, "dist");
-const listPages = async () => (await readdir(DIST, { recursive: true }).catch(() => [])).filter((path) => extname(path));
-if (!(await listPages()).includes("index.html")) {
-  console.error("画面がビルドされていません。先に pnpm install && pnpm build を実行してください");
-  process.exit(1);
+/** reg.json の内容を表示するサーバーを作る。表示できない JSON なら、理由を message に入れたエラーになる */
+export async function createViewer(jsonPath, { dist = join(import.meta.dirname, "dist") } = {}) {
+  if (!(await listPages(dist)).includes("index.html")) {
+    throw new Error("画面のファイルがありません。リポジトリから起動する場合は、先に pnpm install && pnpm build を実行してください");
+  }
+  await readReport(jsonPath);
+
+  return createServer(async (req, res) => {
+    const send = (status, type, body) =>
+      res
+        .writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" })
+        .end(body);
+    try {
+      // ほかのサイトが、名前解決を書き換えて画像を読むのを防ぐ
+      const { localPort } = req.socket;
+      if (![`127.0.0.1:${localPort}`, `localhost:${localPort}`].includes(req.headers.host)) {
+        return send(403, "text/plain", "Forbidden");
+      }
+      const path = decodePath(req.url);
+      if (path === "/report.json") {
+        const { dirs, ...report } = await readReport(jsonPath);
+        return send(200, "application/json", JSON.stringify({ ...report, passedCount: report.passed.length }));
+      }
+      const file = path && ((await findPage(dist, path)) ?? (await findImage(jsonPath, path)));
+      if (!file) return send(404, "text/plain", "Not Found");
+      send(200, file.type, await readFile(file.path));
+    } catch (error) {
+      console.error(error.message);
+      send(500, "text/plain", "Internal Server Error");
+    }
+  });
 }
 
 // reg-cli を再実行したあと、ブラウザの再読み込みだけで新しい結果になるように、毎回読む
-async function readReport() {
-  const json = JSON.parse(await readFile(jsonPath, "utf8"));
-  const base = dirname(resolve(jsonPath));
-  return {
-    changed: json.failedItems ?? [],
-    added: json.newItems ?? [],
-    deleted: json.deletedItems ?? [],
-    passed: json.passedItems ?? [],
-    dirs: { before: resolve(base, json.expectedDir), after: resolve(base, json.actualDir) },
-  };
-}
-
-// 配信するのは、画面のファイルと、JSON に載っている画像だけ
-async function findFile(pathname) {
-  const page = pathname === "/" ? "index.html" : pathname.slice(1);
-  // ビルドするとファイル名が変わるので、毎回読む
-  if ((await listPages()).includes(page)) return join(DIST, page);
-
-  const [, side, name] = pathname.match(/^\/image\/(before|after)\/(.+)$/) ?? [];
-  if (!side) return;
-  const { changed, added, deleted, dirs } = await readReport();
-  const listed = side === "before" ? [...changed, ...deleted] : [...changed, ...added];
-  const file = decodeURIComponent(name);
-  if (listed.includes(file)) return join(dirs[side], file);
-}
-
-const server = createServer(async (req, res) => {
-  const send = (status, type, body) =>
-    res
-      .writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" })
-      .end(body);
-  try {
-    // ほかのサイトが、名前解決を書き換えて画像を読むのを防ぐ
-    if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
-      return send(403, "text/plain", "Forbidden");
-    }
-    const { pathname } = new URL(req.url, "http://127.0.0.1");
-    if (pathname === "/report.json") {
-      const { dirs, ...report } = await readReport();
-      return send(200, "application/json", JSON.stringify({ ...report, passedCount: report.passed.length }));
-    }
-    const file = await findFile(pathname);
-    if (!file) return send(404, "text/plain", "Not Found");
-    send(200, TYPES[extname(file).toLowerCase()] ?? "application/octet-stream", await readFile(file));
-  } catch (error) {
-    console.error(error.message);
-    send(500, "text/plain", "Internal Server Error");
+async function readReport(jsonPath) {
+  const text = await readFile(jsonPath, "utf8").catch((error) => {
+    throw new Error(
+      error.code === "ENOENT"
+        ? `${jsonPath} が見つかりません。reg-cli の -J オプションで出力した JSON のパスを指定してください`
+        : error.code === "EISDIR"
+          ? `${jsonPath} はフォルダです。reg-cli の -J オプションで出力した JSON のパスを指定してください`
+          : `${jsonPath} を読み込めません: ${error.message}`,
+    );
+  });
+  const json = parseJson(text);
+  const lists = ["failedItems", "newItems", "deletedItems", "passedItems"].map((key) => json?.[key] ?? []);
+  const isReport =
+    typeof json?.expectedDir === "string" &&
+    typeof json.actualDir === "string" &&
+    lists.every((list) => Array.isArray(list) && list.every((name) => typeof name === "string"));
+  if (!isReport) {
+    throw new Error(`${jsonPath} は reg-cli の比較結果ではありません。reg-cli の -J オプションで出力した JSON を指定してください`);
   }
-});
+  const [changed, added, deleted, passed] = lists;
+  const base = dirname(resolve(jsonPath));
+  const dirs = { before: resolve(base, json.expectedDir), after: resolve(base, json.actualDir) };
+  return { changed, added, deleted, passed, dirs };
+}
 
-server.on("error", (error) => {
-  console.error(
-    error.code === "EADDRINUSE"
-      ? `ポート ${port} は使用中です。別の番号を指定してください: node server.mjs ${jsonPath} ${Number(port) + 1}`
-      : error.message,
-  );
-  process.exit(1);
-});
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
 
-await readReport().catch((error) => {
-  console.error(`${jsonPath} を読み込めません: ${error.message}`);
-  process.exit(1);
-});
-server.listen(Number(port), "127.0.0.1", () => console.log(`http://127.0.0.1:${port}/`));
+function decodePath(url) {
+  try {
+    return decodeURIComponent(url.split("?")[0]);
+  } catch {
+    return undefined;
+  }
+}
+
+const listPages = (dist) => readdir(dist, { recursive: true }).catch(() => []);
+
+async function findPage(dist, path) {
+  const name = path === "/" ? "index.html" : path.slice(1);
+  const type = typeOf(PAGE_TYPES, name);
+  // ビルドするとファイル名が変わるので、毎回読む
+  if (type && (await listPages(dist)).includes(name)) return { path: join(dist, name), type };
+}
+
+// JSON に載っている画像だけを返す
+async function findImage(jsonPath, path) {
+  const [, side, name] = path.match(/^\/image\/(before|after)\/(.+)$/s) ?? [];
+  const type = name && typeOf(IMAGE_TYPES, name);
+  if (!type) return;
+  const { changed, added, deleted, dirs } = await readReport(jsonPath);
+  const listed = side === "before" ? [...changed, ...deleted] : [...changed, ...added];
+  if (!listed.includes(name)) return;
+  const file = await resolveInside(dirs[side], name);
+  return file && { path: file, type };
+}
+
+/** フォルダの中のファイルの、実際のパス。".." やシンボリックリンクでフォルダの外を指していれば undefined */
+async function resolveInside(dir, name) {
+  try {
+    const [root, file] = await Promise.all([realpath(dir), realpath(join(dir, name))]);
+    const path = relative(root, file);
+    return path.split(sep)[0] !== ".." && !isAbsolute(path) ? file : undefined;
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}

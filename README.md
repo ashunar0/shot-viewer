@@ -4,8 +4,8 @@
 
 ```sh
 pnpm install && pnpm build              # 初回と、画面のコードを変更したとき
-node server.mjs path/to/reg.json        # http://127.0.0.1:4400/
-node server.mjs path/to/reg.json 4401   # ポート番号を指定する場合
+node cli.mjs path/to/reg.json              # http://127.0.0.1:4400/
+node cli.mjs path/to/reg.json --port 4401  # ポート番号を指定する場合
 ```
 
 - `reg.json` は、reg-cli の `-J` オプションで出力した JSON
@@ -14,7 +14,7 @@ node server.mjs path/to/reg.json 4401   # ポート番号を指定する場合
 
 ## 開発
 
-4400 番で `server.mjs` を起動したまま `pnpm dev` を実行すると、比較結果と画像を `server.mjs` から読み込む。
+4400 番で `cli.mjs` を起動したまま `pnpm dev` を実行すると、比較結果と画像を `cli.mjs` から読み込む。
 
 | 変更する内容 | ファイル |
 |---|---|

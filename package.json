@@ -1,26 +1,51 @@
 {
   "name": "shot-viewer",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "reg-cli の画像の比較結果を、ブラウザで並べて確認するツール",
+  "keywords": [
+    "visual-regression",
+    "screenshot",
+    "image-diff",
+    "reg-cli"
+  ],
+  "license": "MIT",
+  "author": "ashunar0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashunar0/shot-viewer.git"
+  },
   "type": "module",
+  "bin": {
+    "shot-viewer": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "server.mjs",
+    "dist",
+    "THIRD_PARTY_LICENSES.md"
+  ],
+  "engines": {
+    "node": ">=20.19.6"
+  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
-  },
-  "dependencies": {
-    "@design-css/react": "0.1.0",
-    "@design-css/styles": "0.1.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "prepack": "npm run build"
   },
   "devDependencies": {
+    "@design-css/react": "0.1.0",
+    "@design-css/styles": "0.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "5.1.2"
   }
 }
