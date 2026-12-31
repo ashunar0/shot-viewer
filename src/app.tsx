@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@design-css/react";
 import { ImageScreen } from "./components/screens/image";
 import { ImagesScreen } from "./components/screens/images";
-import { listItems, type Report } from "./domains/report/rules";
+import { defaultItem, summarize, type Report, type ReportItem, type Subject } from "./domains/report/rules";
 import { useRoute } from "./lib/useRoute";
 
 export function App() {
@@ -30,37 +30,61 @@ async function fetchReport(): Promise<Report> {
   return response.json();
 }
 
+/** コンポーネントごとの、選択中の条件。キーは Subject の id */
+type Selection = Record<string, ReportItem>;
+
 function Screens({ report }: { report: Report }) {
   const [route, navigate] = useRoute();
-  const items = useMemo(() => listItems(report), [report]);
-  const index = items.findIndex((item) => item.name === route.image);
-  const item = items[index];
+  const summary = useMemo(() => summarize(report), [report]);
+  const { subjects } = summary;
+  const index = subjects.findIndex(({ items }) => items.some(({ name }) => name === route.image));
+  const subject = subjects[index];
+  const item = subject?.items.find(({ name }) => name === route.image);
 
-  // 一覧に戻ったときに、最後に表示した画像のカードが見える位置までスクロールする
-  const lastName = useRef<string>(undefined);
+  const [selection, setSelection] = useState<Selection>({});
+  const itemOf = (target: Subject) => selection[target.id] ?? defaultItem(target);
+
+  // 1 件の画面で選択した条件を一覧にも反映し、一覧に戻ったときに、見ていたカードの位置に移動する
+  const lastId = useRef<string>(undefined);
   useLayoutEffect(() => {
-    if (item) lastName.current = item.name;
-    else if (lastName.current) document.getElementById(lastName.current)?.scrollIntoView({ block: "nearest" });
-  }, [item]);
+    if (subject && item) {
+      setSelection((current) => ({ ...current, [subject.id]: item }));
+      lastId.current = subject.id;
+    } else if (lastId.current) {
+      document.getElementById(lastId.current)?.scrollIntoView();
+      lastId.current = undefined;
+    }
+  }, [subject, item]);
 
+  // 履歴を増やさないので、ブラウザの「戻る」で一覧に戻れる
+  const show = (next: ReportItem) => navigate({ ...route, image: next.name }, { replace: true });
   const move = (step: number) => {
-    const next = items[index + step];
-    // 履歴を増やさないので、ブラウザの「戻る」で一覧に戻れる
-    if (next) navigate({ ...route, image: next.name }, { replace: true });
+    const next = subjects[index + step];
+    if (!next) return;
+    const same = next.items.find(({ condition }) => condition === item?.condition);
+    show(same ?? itemOf(next));
   };
   return (
     <>
-      {/* 読み込んだ画像とスクロールの位置を残すため、1 件の画面を表示している間も消さない */}
+      {/* 読み込んだ画像を残すため、1 件の画面を表示している間も消さない */}
       <div hidden={!!item}>
-        <ImagesScreen report={report} items={items} onOpen={(image) => navigate({ image, view: "2up" })} />
+        <ImagesScreen
+          summary={summary}
+          isVisible={!item}
+          itemOf={itemOf}
+          onSelect={(target, next) => setSelection({ ...selection, [target.id]: next })}
+          onOpen={({ name }) => navigate({ image: name, view: "2up" })}
+        />
       </div>
-      {item && (
+      {subject && item && (
         <ImageScreen
+          subject={subject}
           item={item}
           position={index + 1}
-          total={items.length}
+          total={subjects.length}
           view={route.view}
           onViewChange={(view) => navigate({ ...route, view }, { replace: true })}
+          onSelect={show}
           onMove={move}
           onBack={() => navigate({ view: "2up" })}
         />

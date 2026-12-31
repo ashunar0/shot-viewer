@@ -4,3 +4,17 @@
 @import "./design/components.css";
 @import "@design-css/styles/page.css";
 @import "@design-css/styles/tailwind.css";
+
+/* 一覧の上の名前を押して移動したときに、移動先のカードを少しの間だけ枠で示す */
+@theme {
+  --animate-arrive: arrive 1.6s ease-in;
+  @keyframes arrive {
+    from,
+    50% {
+      outline: 2px solid var(--ui-color-accent-solid);
+    }
+    to {
+      outline: 2px solid transparent;
+    }
+  }
+}

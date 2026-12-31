@@ -3,35 +3,93 @@ export type Kind = "changed" | "added" | "deleted";
 export const kindLabels: Record<Kind, string> = { changed: "変更", added: "追加", deleted: "削除" };
 export const kinds = Object.keys(kindLabels) as Kind[];
 
-/** server.mjs が /report.json で返す内容 */
-export type Report = Record<Kind, string[]> & { passedCount: number };
+/** server.mjs が /report.json で返す内容。画像のファイル名を、種類ごとに分けている */
+export type Report = Record<Kind, string[]> & {
+  /** 差分のない画像。以前の server.mjs を起動したままの場合は、件数だけが届く */
+  passed?: string[];
+  passedCount: number;
+};
 
+/** 差分のある 1 枚の画像 */
 export type ReportItem = {
   /** 画像のファイル名 */
   name: string;
   kind: Kind;
-  component: string;
-  /** 状態と条件。ファイル名に書かれていなければ空 */
-  story: string;
-  screenWidth?: string;
+  /** デザイン・テーマ・画面の幅。"hisui-light-1280" など。ファイル名に書かれていなければ空 */
+  condition: string;
 };
 
-/** "Dialog.請求書を削除--kohaku-dark-390.png" を、コンポーネント・条件・画面の幅に分ける */
-export function parseName(name: string): Pick<ReportItem, "component" | "story" | "screenWidth"> {
+/** 差分のあるコンポーネント。状態が違うものは分ける。条件だけが違う画像をまとめる */
+export type Subject = {
+  id: string;
+  component: string;
+  state: string;
+  kind: Kind;
+  items: ReportItem[];
+  /** 差分のない条件も含めた、条件の数 */
+  total?: number;
+};
+
+export type Summary = { subjects: Subject[]; subjectCount?: number; itemCount: number; imageCount: number };
+
+/** "Dialog.請求書を削除--kohaku-dark-390.png" を、コンポーネント・状態・条件に分ける */
+export function parseName(name: string) {
   const base = name.replace(/\.\w+$/, "");
-  const match = base.match(/^([^.]+?)(?:\.(.+?))?--(.+?)(?:-(\d+))?$/);
-  if (!match) return { component: base, story: "" };
-  const [, component = base, state = "", conditions = "", screenWidth] = match;
-  return { component, story: `${state} ${conditions.replaceAll("-", " ")}`.trim(), screenWidth };
+  const [, id = base, condition = ""] = base.match(/^(.+?)--(.+)$/) ?? [];
+  if (!condition) return { id, component: id, state: "", condition };
+  const [component = id, ...state] = id.split(".");
+  return { id, component, state: state.join("."), condition };
 }
 
-/** 変更・追加・削除のあった画像を、コンポーネントごとに並べる */
-export function listItems(report: Report): ReportItem[] {
-  const items = kinds.flatMap((kind) =>
-    report[kind].map((name) => ({ name, kind, ...parseName(name) })),
-  );
-  return [...groupByComponent(items).values()].flat();
+export function summarize(report: Report): Summary {
+  const all = [
+    ...kinds.flatMap((kind) => report[kind].map((name) => ({ name, kind }))),
+    ...(report.passed ?? []).map((name) => ({ name, kind: undefined })),
+  ].map((image) => ({ ...image, ...parseName(image.name) }));
+
+  const groups = Map.groupBy(all, ({ id }) => id);
+  const subjects = [...groups].flatMap(([id, images]): Subject[] => {
+    const items = images.flatMap(({ name, kind, condition }) => (kind ? [{ name, kind, condition }] : []));
+    const [first] = images;
+    if (!first || !items.length) return [];
+    const { component, state } = first;
+    // 一部の条件だけが追加・削除された場合は、コンポーネントの変更として扱う
+    const kind = first.kind && images.every((image) => image.kind === first.kind) ? first.kind : "changed";
+    return [{ id, component, state, kind, items, total: report.passed && images.length }];
+  });
+  const itemCount = subjects.reduce((sum, { items }) => sum + items.length, 0);
+  return {
+    subjects,
+    subjectCount: report.passed && groups.size,
+    itemCount,
+    imageCount: itemCount + report.passedCount,
+  };
 }
 
-export const groupByComponent = (items: ReportItem[]) =>
-  Map.groupBy(items, (item) => item.component);
+const widthOf = ({ condition }: ReportItem) => Number(condition.match(/\d+$/)?.[0] ?? 0);
+
+/** 最初に表示する画像。画面の幅が一番広く、ダークモードでないもの */
+export function defaultItem({ items }: Subject) {
+  const widest = Math.max(...items.map(widthOf));
+  const isDark = (item: ReportItem) => item.condition.split("-").includes("dark");
+  return items.find((item) => widthOf(item) === widest && !isDark(item)) ?? items[0]!;
+}
+
+/** "hisui-light-1280" を "hisui light 1280px" にする */
+export const conditionLabel = ({ condition }: ReportItem) =>
+  condition.replace(/(^|-)(\d+)$/, "$1$2px").replaceAll("-", " ");
+
+/** 差分のない条件がある */
+export const isPartial = ({ items, total }: Subject) => total !== undefined && items.length < total;
+
+/** "16 条件のうち 4 条件で変更" など。条件が 1 つしかなければ空 */
+export function describeChanges(subject: Subject) {
+  const { items, total } = subject;
+  if (total === 1) return "";
+  const counts = kinds
+    .map((kind) => ({ kind, count: items.filter((item) => item.kind === kind).length }))
+    .filter(({ count }) => count > 0);
+  if (counts.length === 1 && total === items.length) return `${total} 条件すべてで${kindLabels[counts[0]!.kind]}`;
+  const changes = counts.map(({ kind, count }) => `${count} 条件で${kindLabels[kind]}`).join("、");
+  return total ? `${total} 条件のうち ${changes}` : changes;
+}

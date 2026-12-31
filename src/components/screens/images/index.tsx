@@ -1,42 +1,67 @@
-import { Badge } from "@design-css/react";
-import { groupByComponent, kindLabels, kinds, type Report, type ReportItem } from "../../../domains/report/rules";
+import { Badge, Button } from "@design-css/react";
+import {
+  isPartial,
+  kindLabels,
+  kinds,
+  type ReportItem,
+  type Subject,
+  type Summary,
+} from "../../../domains/report/rules";
+import { SubjectName } from "../../widgets/subjectName";
 import { ImageCard } from "./imageCard";
 
-type ImagesScreenProps = { report: Report; items: ReportItem[]; onOpen: (name: string) => void };
+type ImagesScreenProps = {
+  summary: Summary;
+  /** 1 件の画面を表示している間は false */
+  isVisible: boolean;
+  /** 選択中の条件の画像 */
+  itemOf: (subject: Subject) => ReportItem;
+  onSelect: (subject: Subject, item: ReportItem) => void;
+  onOpen: (item: ReportItem) => void;
+};
 
-/** 変更のあった画像の一覧 */
-export function ImagesScreen({ report, items, onOpen }: ImagesScreenProps) {
+/** 差分のあるコンポーネントの一覧 */
+export function ImagesScreen({ summary, isVisible, itemOf, onSelect, onOpen }: ImagesScreenProps) {
+  const { subjects, subjectCount, itemCount, imageCount } = summary;
   return (
     <main className="mx-auto max-w-350 px-8 pt-10 pb-20">
       <header className="flex items-center justify-between gap-8 border-b border-border pb-6">
-        <h1 className="text-2xl font-semibold">画像の比較</h1>
+        <div>
+          <h1 className="text-2xl font-semibold">画像の比較</h1>
+          <p className="text-fg-muted">
+            画像 {imageCount} 枚のうち {itemCount} 枚に差分
+          </p>
+        </div>
         <dl className="flex gap-8">
           {kinds.map((kind) => (
-            <Count key={kind} label={kindLabels[kind]} value={report[kind].length} />
+            <Count
+              key={kind}
+              label={kindLabels[kind]}
+              value={subjects.filter((subject) => subject.kind === kind).length}
+            />
           ))}
-          <div className="border-l border-border pl-6">
-            <Count label="画像" value={items.length + report.passedCount} />
-          </div>
+          {subjectCount !== undefined && (
+            <div className="border-l border-border pl-6">
+              <Count label="コンポーネント" value={subjectCount} />
+            </div>
+          )}
         </dl>
       </header>
-      <p className="py-7 text-center text-fg-muted">
-        {items.length ? "変更前（左）と変更後（右）を比較しています。" : "差分はありません。"}
-      </p>
-      <div className="space-y-9">
-        {[...groupByComponent(items)].map(([component, members]) => (
-          <section key={component}>
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-              {component}
-              <Badge size="sm" tone="accent">
-                {members.length}
-              </Badge>
-            </h2>
-            <div className="space-y-4">
-              {members.map((item) => (
-                <ImageCard key={item.name} item={item} onOpen={onOpen} />
-              ))}
-            </div>
-          </section>
+      {subjects.length ? (
+        <Overview subjects={subjects} />
+      ) : (
+        <p className="py-7 text-center text-fg-muted">差分はありません。</p>
+      )}
+      <div className="space-y-6">
+        {subjects.map((subject) => (
+          <ImageCard
+            key={subject.id}
+            subject={subject}
+            item={itemOf(subject)}
+            isVisible={isVisible}
+            onSelect={(item) => onSelect(subject, item)}
+            onOpen={onOpen}
+          />
         ))}
       </div>
     </main>
@@ -49,3 +74,40 @@ const Count = ({ label, value }: { label: string; value: number }) => (
     <dd className="text-2xl">{value}</dd>
   </div>
 );
+
+/** スクロールしなくても、差分のあるコンポーネントがすべてわかるように、名前を並べる */
+function Overview({ subjects }: { subjects: Subject[] }) {
+  return (
+    <nav aria-labelledby="overview" className="py-6">
+      <h2 id="overview" className="mb-2.5 font-semibold">
+        差分のあるコンポーネント
+      </h2>
+      <ul className="flex flex-wrap gap-2">
+        {subjects.map((subject) => (
+          <li key={subject.id}>
+            <Button asChild emphasis="outline" size="sm" className="font-normal">
+              <a href={`#${encodeURIComponent(subject.id)}`}>
+                <span>
+                  <SubjectName subject={subject} />
+                </span>
+                <OverviewCount subject={subject} />
+              </a>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function OverviewCount({ subject }: { subject: Subject }) {
+  const { kind, items, total } = subject;
+  if (kind !== "changed") return <Badge size="sm">{kindLabels[kind]}</Badge>;
+  if (total === 1) return null;
+  if (!isPartial(subject)) return <Badge size="sm">{items.length} 条件</Badge>;
+  return (
+    <Badge size="sm" tone="warning">
+      {items.length} / {total} 条件
+    </Badge>
+  );
+}

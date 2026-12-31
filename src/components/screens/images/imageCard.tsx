@@ -1,67 +1,86 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Alert, Badge, Card, Link } from "@design-css/react";
-import { kindLabels, type ReportItem } from "../../../domains/report/rules";
+import { kindLabels, type ReportItem, type Subject } from "../../../domains/report/rules";
 import { routeHref } from "../../../lib/useRoute";
 import { Comparison, initialMode, scrollToFirstSpot, type DiffMode } from "../../widgets/comparison";
-import { useComparison } from "../../widgets/comparison/loadComparison";
+import { useComparison, type ComparisonData } from "../../widgets/comparison/loadComparison";
+import { ConditionSelect } from "../../widgets/conditionSelect";
 import { DiffTools } from "../../widgets/diffTools";
-import { ItemName, ItemWidth } from "../../widgets/itemName";
+import { SubjectChanges, SubjectName } from "../../widgets/subjectName";
 
-type ImageCardProps = { item: ReportItem; onOpen: (name: string) => void };
+type ImageCardProps = {
+  subject: Subject;
+  /** 選択中の条件の画像 */
+  item: ReportItem;
+  isVisible: boolean;
+  onSelect: (item: ReportItem) => void;
+  onOpen: (item: ReportItem) => void;
+};
 
-export function ImageCard({ item, onOpen }: ImageCardProps) {
+export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const panes = useRef<HTMLDivElement>(null);
   const loaded = useComparison(item, useIsNearby(card));
   const data = loaded?.data;
-  const [changedMode, setMode] = useState<DiffMode>();
-  const mode = changedMode ?? (data && initialMode(data));
+  // 条件を切り替えると、フォーカスと点滅は元に戻し、Diff のオンとオフは引き継ぐ
+  const [changed, setChanged] = useState<{ data: ComparisonData; mode: DiffMode }>();
+  const mode = data && (changed?.data === data ? changed.mode : initialMode(data, changed?.mode.diff));
 
   useLayoutEffect(() => {
-    if (!data || !panes.current) return;
+    // 表示していない間は位置を測れないので、表示したときにスクロールする
+    if (!data || !panes.current || !isVisible) return;
     const { top, bottom } = panes.current.getBoundingClientRect();
     scrollToFirstSpot(panes.current, panes.current, top, bottom);
-  }, [data]);
+  }, [data, isVisible]);
 
   return (
-    <Card.Root ref={card} id={item.name} elevated className="scroll-m-4">
+    <Card.Root ref={card} id={subject.id} elevated className="scroll-m-4 target:animate-arrive">
       <Card.Header>
-        <Card.Title>
-          <Link
-            href={routeHref({ image: item.name, view: "2up" })}
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-              event.preventDefault();
-              onOpen(item.name);
-            }}
-          >
-            <ItemName item={item} />
-          </Link>
+        <Card.Title asChild>
+          <h2>
+            <Link
+              href={routeHref({ image: item.name, view: "2up" })}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                onOpen(item);
+              }}
+            >
+              <SubjectName subject={subject} />
+            </Link>
+          </h2>
         </Card.Title>
-        <ItemWidth item={item} imageWidth={data?.width} />
+        <ConditionSelect subject={subject} item={item} onChange={onSelect} />
+        <SubjectChanges subject={subject} />
         <div className="ml-auto">
           {item.kind !== "changed" ? (
             <Badge size="sm">{kindLabels[item.kind]}</Badge>
           ) : (
-            mode && <DiffTools mode={mode} onChange={setMode} />
+            mode && <DiffTools mode={mode} onChange={(next) => setChanged({ data, mode: next })} />
           )}
         </div>
       </Card.Header>
-      <Card.Body className="grid min-h-70">
-        {data && mode && (
-          <Comparison
-            ref={panes}
-            data={data}
-            mode={mode}
-            className="max-h-160 overflow-y-auto"
-            paneClassName="place-items-center px-8 py-10"
-          />
-        )}
-        {loaded && !data && (
-          <Alert tone="danger" className="m-auto">
-            画像を読み込めません
-          </Alert>
-        )}
+      <Card.Body>
+        <div className="grid grid-cols-2 border-b border-border font-semibold">
+          <p className="px-4 py-1.5">変更前</p>
+          <p className="border-l border-border px-4 py-1.5">変更後</p>
+        </div>
+        <div className="grid min-h-70">
+          {data && mode && (
+            <Comparison
+              ref={panes}
+              data={data}
+              mode={mode}
+              className="max-h-160 overflow-y-auto"
+              paneClassName="place-items-center px-8 py-10"
+            />
+          )}
+          {loaded && !data && (
+            <Alert tone="danger" className="m-auto">
+              画像を読み込めません
+            </Alert>
+          )}
+        </div>
       </Card.Body>
       {data?.note && <Card.Footer>{data.note}</Card.Footer>}
     </Card.Root>

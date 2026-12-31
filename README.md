@@ -1,6 +1,6 @@
 # shot-viewer
 
-[reg-cli](https://github.com/reg-viz/reg-cli) の比較結果をブラウザで表示するツール。変更のあった画像の一覧と、1 件ずつ比較する画面（2 up・1 up）がある。画面は [design-css](https://www.npmjs.com/package/@design-css/react) のコンポーネントで作っている。
+[reg-cli](https://github.com/reg-viz/reg-cli) の比較結果をブラウザで表示するツール。差分のあるコンポーネントの一覧と、1 件ずつ比較する画面（2 up・1 up）がある。画面は [design-css](https://www.npmjs.com/package/@design-css/react) のコンポーネントで作っている。
 
 ```sh
 pnpm install && pnpm build              # 初回と、画面のコードを変更したとき
@@ -10,7 +10,7 @@ node server.mjs path/to/reg.json 4401   # ポート番号を指定する場合
 
 - `reg.json` は、reg-cli の `-J` オプションで出力した JSON
 - reg-cli を再実行したあとは、ブラウザを再読み込みすると新しい結果が表示される
-- ファイル名を `Dialog.請求書を削除--kohaku-dark-390.png`（`コンポーネント.状態--条件-画面の幅`）の形にすると、一覧がコンポーネントごとにまとまる
+- ファイル名を `Dialog.請求書を削除--kohaku-dark-390.png`（`コンポーネント.状態--条件-画面の幅`）の形にすると、条件だけが違う画像が 1 枚のカードにまとまる。`--` がない画像は、1 枚ずつカードになる
 
 ## 開発
 

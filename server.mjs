@@ -21,8 +21,8 @@ const TYPES = {
 
 // ビルドした画面のファイル
 const DIST = join(import.meta.dirname, "dist");
-const pages = (await readdir(DIST, { recursive: true }).catch(() => [])).filter((path) => extname(path));
-if (!pages.includes("index.html")) {
+const listPages = async () => (await readdir(DIST, { recursive: true }).catch(() => [])).filter((path) => extname(path));
+if (!(await listPages()).includes("index.html")) {
   console.error("画面がビルドされていません。先に pnpm install && pnpm build を実行してください");
   process.exit(1);
 }
@@ -43,7 +43,8 @@ async function readReport() {
 // 配信するのは、画面のファイルと、JSON に載っている画像だけ
 async function findFile(pathname) {
   const page = pathname === "/" ? "index.html" : pathname.slice(1);
-  if (pages.includes(page)) return join(DIST, page);
+  // ビルドするとファイル名が変わるので、毎回読む
+  if ((await listPages()).includes(page)) return join(DIST, page);
 
   const [, side, name] = pathname.match(/^\/image\/(before|after)\/(.+)$/) ?? [];
   if (!side) return;
@@ -65,8 +66,8 @@ const server = createServer(async (req, res) => {
     }
     const { pathname } = new URL(req.url, "http://127.0.0.1");
     if (pathname === "/report.json") {
-      const { dirs, passed, ...items } = await readReport();
-      return send(200, "application/json", JSON.stringify({ ...items, passedCount: passed.length }));
+      const { dirs, ...report } = await readReport();
+      return send(200, "application/json", JSON.stringify({ ...report, passedCount: report.passed.length }));
     }
     const file = await findFile(pathname);
     if (!file) return send(404, "text/plain", "Not Found");

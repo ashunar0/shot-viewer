@@ -50,6 +50,11 @@
     box-shadow: none;
   }
 
+  /* 条件の一覧は、画面に収まる限り全部表示する。標準の高さでは 10 件で切れ、続きがあることに気づけない */
+  [data-scope="select"][data-part="content"] {
+    max-height: var(--available-height);
+  }
+
   /* 画面の上端に付ける、角のない棒 */
   [data-scope="progress"][data-part="track"] {
     height: calc(var(--ui-spacing) * 1.25);

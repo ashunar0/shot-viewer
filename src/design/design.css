@@ -77,7 +77,6 @@
   /* 色の派生 */
   --ui-color-surface-muted: #f8f9fd; /* 画像の周りの余白 */
   --ui-color-accent-text: #0079d0; /* オンのボタンの文字。Chromatic の #069afc は、白の上では薄すぎる */
-  --ui-color-warning-text: #e69d00; /* 画面の幅のアイコン */
   --ui-color-link: var(--ui-color-fg);
   --ui-color-link-hover: var(--ui-color-accent-text);
 

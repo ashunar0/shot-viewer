@@ -40,12 +40,6 @@ export const SwitchIcon = () => (
   </LineIcon>
 );
 
-export const WidthIcon = () => (
-  <LineIcon>
-    <path d="M1.5 3.5h11v11h-11zM3.5 1.5h11v11M4 6.5h6v5.5" />
-  </LineIcon>
-);
-
 export const PreviousIcon = () => (
   <LineIcon>
     <path d="M10 3 5 8l5 5" />
