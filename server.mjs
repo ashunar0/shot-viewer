@@ -7,7 +7,7 @@ const PAGE_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
 };
-const IMAGE_TYPES = {
+export const IMAGE_TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -15,7 +15,7 @@ const IMAGE_TYPES = {
   ".bmp": "image/bmp",
   ".webp": "image/webp",
 };
-const typeOf = (types, path) => types[extname(path).toLowerCase()];
+export const typeOf = (types, path) => types[extname(path).toLowerCase()];
 
 /** reg.json の内容を表示するサーバーを作る。表示できない JSON なら、理由を message に入れたエラーになる */
 export async function createViewer(jsonPath, { dist = join(import.meta.dirname, "dist") } = {}) {
@@ -51,7 +51,7 @@ export async function createViewer(jsonPath, { dist = join(import.meta.dirname, 
 }
 
 // reg-cli を再実行したあと、ブラウザの再読み込みだけで新しい結果になるように、毎回読む
-async function readReport(jsonPath) {
+export async function readReport(jsonPath) {
   const text = await readFile(jsonPath, "utf8").catch((error) => {
     throw new Error(
       error.code === "ENOENT"
@@ -114,7 +114,7 @@ async function findImage(jsonPath, path) {
 }
 
 /** フォルダの中のファイルの、実際のパス。".." やシンボリックリンクでフォルダの外を指していれば undefined */
-async function resolveInside(dir, name) {
+export async function resolveInside(dir, name) {
   try {
     const [root, file] = await Promise.all([realpath(dir), realpath(join(dir, name))]);
     const path = relative(root, file);

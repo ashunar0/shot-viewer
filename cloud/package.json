@@ -1,0 +1,42 @@
+{
+  "name": "shot-viewer-cloud",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/components/*": "./src/components/*.tsx",
+    "#/*": "./src/*.ts"
+  },
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "check": "node scripts/check.mjs",
+    "build": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply DB --local"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "hono": "^5.0.0",
+    "hono-kit": "0.24.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20260813.1",
+    "drizzle-kit": "^0.31.11",
+    "oxlint": "^1.80.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "prettier": "^3.9.6",
+    "typescript": "^7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

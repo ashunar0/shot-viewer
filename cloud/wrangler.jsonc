@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // フォークして使うときは、name、bucket_name、database_name、database_id を変更する
+  "name": "shot-viewer",
+  "main": "src/main.ts",
+  "compatibility_date": "2026-12-31",
+  // 画面のログイン（Cloudflare Access）を設定するまで、デプロイしても公開されないようにする
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "build": {
+    "command": "pnpm hnk prepare",
+    "watch_dir": ["src/routes", "src/pages"],
+  },
+  // 画面は、リポジトリの直下で pnpm build したものを、npx shot-viewer と共通で使う
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"],
+  },
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "shot-viewer-images" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shot-viewer",
+      "database_id": "local",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

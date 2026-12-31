@@ -11,7 +11,7 @@ const write = (name, body) => {
   writeFileSync(join(root, name), body);
   return join(root, name);
 };
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 10_000 });
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 10_000, env: { ...process.env, SHOT_VIEWER_TOKEN: "" } });
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "shot-viewer-"));
@@ -31,6 +31,8 @@ test.each([
   ["ポートが大きすぎる", ["a.json", "--port", "70000"], "1〜65535"],
   ["ポートの番号がない", ["a.json", "--port"], "--help"],
   ["知らないオプションがある", ["a.json", "--prot", "1"], "--help"],
+  ["送信先がない", ["upload", "a.json"], "--server"],
+  ["送信の認証に使う値がない", ["upload", "a.json", "--server", "http://127.0.0.1:1"], "SHOT_VIEWER_TOKEN"],
 ])("%s場合は、1 行のエラーで終了する", (_, args, message) => {
   const { status, stderr } = run(...args);
   expect(status).toBe(1);

@@ -21,6 +21,7 @@
   "files": [
     "cli.mjs",
     "server.mjs",
+    "upload.mjs",
     "dist",
     "THIRD_PARTY_LICENSES.md"
   ],
@@ -31,7 +32,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "prepack": "npm run build"
   },
   "devDependencies": {
