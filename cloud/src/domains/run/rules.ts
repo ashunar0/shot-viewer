@@ -1,7 +1,80 @@
 import type { Failure } from "hono-kit";
 import { z } from "zod";
-import type { Report } from "../../../../src/domains/report/rules";
+import type { Report, RunSource, RunSummary } from "../../../../src/domains/report/rules";
 import { hashSchema } from "#/domains/image/rules";
+
+/** 送信を許可するリポジトリ */
+export const repositoriesSchema = z.array(
+  z.object({
+    /** GitHub のリポジトリの ID。名前は、削除されたあとに他人が取得できるので使わない */
+    id: z.string().regex(/^\d+$/),
+    mainBranch: z.string().min(1).default("main"),
+  }),
+);
+type Repositories = z.infer<typeof repositoriesSchema>;
+
+const claimsBase = { repository: z.string(), repository_id: z.string(), sha: z.string() };
+/**
+ * GitHub Actions の OIDC トークンの中身。
+ * ほかのイベント（pull_request_target、workflow_run など）は、PR のコードを撮影していても main の実行として
+ * 届くので、受け付けない
+ */
+const claimsSchema = z.discriminatedUnion("event_name", [
+  z.object({
+    ...claimsBase,
+    event_name: z.literal("push"),
+    ref: z.string().regex(/^refs\/heads\/./),
+  }),
+  z.object({
+    ...claimsBase,
+    event_name: z.literal("pull_request"),
+    ref: z.string().regex(/^refs\/pull\/\d+\/merge$/),
+    head_ref: z.string().min(1),
+  }),
+]);
+
+/** どのリポジトリの、どのコミットの結果か */
+export type Source = {
+  repositoryId: string;
+  repository: string;
+  branch: string;
+  commit: string;
+  pullRequest: number | null;
+  isMain: boolean;
+};
+
+/** 許可していないリポジトリやイベントなら undefined。手元の開発では、すべてのリポジトリを許可する */
+export const toSource = (
+  claims: unknown,
+  repositories: Repositories | "any",
+): Source | undefined => {
+  const parsed = claimsSchema.safeParse(claims);
+  if (!parsed.success) return;
+  const { repository, repository_id: repositoryId, sha: commit, ...event } = parsed.data;
+  const allowed =
+    repositories === "any"
+      ? { mainBranch: "main" }
+      : repositories.find(({ id }) => id === repositoryId);
+  if (!allowed) return;
+  if (event.event_name === "pull_request") {
+    const pullRequest = Number(event.ref.split("/")[2]);
+    return { repositoryId, repository, branch: event.head_ref, commit, pullRequest, isMain: false };
+  }
+  const branch = event.ref.replace("refs/heads/", "");
+  return {
+    repositoryId,
+    repository,
+    branch,
+    commit,
+    pullRequest: null,
+    isMain: branch === allowed.mainBranch,
+  };
+};
+
+export const SourceNotAllowed = {
+  code: "SOURCE_NOT_ALLOWED",
+  message: "このリポジトリまたはイベントからは送信できません",
+} as const satisfies Failure;
 
 export const imageKinds = ["changed", "added", "deleted", "passed"] as const;
 
@@ -16,10 +89,17 @@ const runImageSchema = z.discriminatedUnion("kind", [
 ]);
 export type RunImage = z.infer<typeof runImageSchema>;
 
+const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
+
+/** 比較元を探すコミット。先にあるものを優先する */
+export const baselineInputSchema = z.object({ commits: z.array(commitSchema).max(1000) });
+
 export const runInputSchema = z.object({
-  repository: z.string().max(200).optional(),
-  branch: z.string().max(300).optional(),
-  commit: z.string().max(64).optional(),
+  /**
+   * PR の最後のコミット。トークンには、GitHub が作るマージコミットしか入っていない。
+   * 送信元が自由に書ける値なので、表示だけに使う
+   */
+  headCommit: commitSchema.optional(),
   images: z
     .array(runImageSchema)
     .max(5000)
@@ -35,6 +115,31 @@ export const afterOf = (image: RunImage) => ("after" in image ? image.after : nu
 export const sideSchema = z.enum(["before", "after"]);
 export type Side = z.infer<typeof sideSchema>;
 
+export const runSourceSchema = z.object({
+  repository: z.string(),
+  branch: z.string(),
+  commit: z.string(),
+  pullRequest: z.number().nullable(),
+  createdAt: z.string(),
+}) satisfies z.ZodType<RunSource>;
+
+/** 一覧の 1 行 */
+export const runSummarySchema = runSourceSchema.extend({
+  id: z.string(),
+  diffCount: z.number(),
+  imageCount: z.number(),
+}) satisfies z.ZodType<RunSummary>;
+
+export const toRunSource = (
+  run: Omit<RunSource, "createdAt"> & { createdAt: Date },
+): RunSource => ({
+  repository: run.repository,
+  branch: run.branch,
+  commit: run.commit,
+  pullRequest: run.pullRequest,
+  createdAt: run.createdAt.toISOString(),
+});
+
 /** 画面が report.json で読む内容 */
 export const reportSchema = z.object({
   changed: z.array(z.string()),
@@ -42,6 +147,7 @@ export const reportSchema = z.object({
   deleted: z.array(z.string()),
   passed: z.array(z.string()),
   passedCount: z.number(),
+  run: runSourceSchema,
 }) satisfies z.ZodType<Report>;
 
 export const toReport = (images: { name: string; kind: RunImage["kind"] }[]) => {
@@ -56,6 +162,10 @@ export const toReport = (images: { name: string; kind: RunImage["kind"] }[]) => 
     passedCount: passed.length,
   };
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 実行を保存する期間 */
+export const retentionMs = { main: 90 * DAY_MS, others: 30 * DAY_MS, unfinished: DAY_MS };
 
 export const ImagesMissing = {
   code: "RUN_IMAGES_MISSING",

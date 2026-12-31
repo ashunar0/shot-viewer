@@ -1,5 +1,6 @@
 CREATE TABLE `images` (
 	`hash` text PRIMARY KEY NOT NULL,
+	`key` text NOT NULL,
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
@@ -16,9 +17,12 @@ CREATE TABLE `run_images` (
 --> statement-breakpoint
 CREATE TABLE `runs` (
 	`id` text PRIMARY KEY NOT NULL,
-	`repository` text,
-	`branch` text,
-	`commit` text,
+	`repository_id` text NOT NULL,
+	`repository` text NOT NULL,
+	`branch` text NOT NULL,
+	`commit` text NOT NULL,
+	`pull_request` integer,
+	`is_main` integer NOT NULL,
 	`image_count` integer NOT NULL,
 	`diff_count` integer NOT NULL,
 	`created_at` integer NOT NULL,

@@ -1,7 +1,21 @@
-import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import {
+  aliasedTable,
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type AnyColumn,
+} from "drizzle-orm";
 import type { Db } from "#/db/index";
 import { runImagesTable, runsTable } from "#/db/schema";
-import type { Side } from "./rules";
+import { retentionMs, type Side } from "./rules";
 
 const LIST_LIMIT = 50;
 
@@ -13,7 +27,6 @@ export const listRuns = (db: Db) =>
     .where(isNotNull(runsTable.finishedAt))
     .orderBy(desc(runsTable.createdAt))
     .limit(LIST_LIMIT);
-export type Run = Awaited<ReturnType<typeof listRuns>>[number];
 
 export const findRun = (db: Db, id: string) =>
   db.select().from(runsTable).where(eq(runsTable.id, id)).get();
@@ -52,3 +65,68 @@ export const findShownHash = async (db: Db, runId: string, side: Side, name: str
     (side === "before" ? image?.run_images.beforeHash : image?.run_images.afterHash) ?? undefined
   );
 };
+
+/** main の実行のうち、commits の先頭に近いコミットのもの。同じコミットなら新しいもの */
+export const findBaseline = async (db: Db, repositoryId: string, commits: string[]) => {
+  const commit = sql`json_each(${JSON.stringify(commits)})`;
+  return db
+    .select({ id: runsTable.id, commit: runsTable.commit })
+    .from(runsTable)
+    .innerJoin(commit, sql`json_each.value = ${runsTable.commit}`)
+    .where(
+      and(
+        eq(runsTable.repositoryId, repositoryId),
+        eq(runsTable.isMain, true),
+        isNotNull(runsTable.finishedAt),
+      ),
+    )
+    .orderBy(sql`json_each.key`, desc(runsTable.createdAt))
+    .limit(1)
+    .get();
+};
+
+/** 保存期間が過ぎた実行の条件。main の最新は、次の比較元になるので含めない */
+const isExpired = (db: Db, now: Date) => {
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  const newer = aliasedTable(runsTable, "newer");
+  const hasNewerMain = exists(
+    db
+      .select({ id: newer.id })
+      .from(newer)
+      .where(
+        and(
+          eq(newer.repositoryId, runsTable.repositoryId),
+          eq(newer.isMain, true),
+          isNotNull(newer.finishedAt),
+          gt(newer.createdAt, runsTable.createdAt),
+        ),
+      ),
+  );
+  return or(
+    and(isNull(runsTable.finishedAt), lt(runsTable.createdAt, before(retentionMs.unfinished))),
+    and(eq(runsTable.isMain, false), lt(runsTable.createdAt, before(retentionMs.others))),
+    and(
+      eq(runsTable.isMain, true),
+      lt(runsTable.createdAt, before(retentionMs.main)),
+      hasNewerMain,
+    ),
+  );
+};
+
+const EXPIRED_LIMIT = 50;
+
+/** 1 回に削除する実行の ID。残りは次の日に削除する */
+export const expiredRunIds = (db: Db, now: Date) =>
+  db
+    .select({ id: runsTable.id })
+    .from(runsTable)
+    .where(isExpired(db, now))
+    .orderBy(runsTable.createdAt, runsTable.id)
+    .limit(EXPIRED_LIMIT);
+
+/** いずれかの実行で使われている画像の条件 */
+export const isUsedInRuns = (hash: AnyColumn) => sql`${hash} IN (
+  SELECT ${runImagesTable.beforeHash} FROM ${runImagesTable} WHERE ${runImagesTable.beforeHash} IS NOT NULL
+  UNION
+  SELECT ${runImagesTable.afterHash} FROM ${runImagesTable} WHERE ${runImagesTable.afterHash} IS NOT NULL
+)`;

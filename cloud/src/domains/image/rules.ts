@@ -20,5 +20,5 @@ export const HashMismatch = {
   message: "画像の内容が、URL のハッシュと一致しません",
 } as const satisfies Failure;
 
-/** R2 のキー */
-export const keyOf = (hash: string) => `images/${hash}`;
+/** 保存してからこの時間が過ぎるまでは、使われていなくても削除しない */
+export const UNUSED_IMAGE_MS = 24 * 60 * 60 * 1000;

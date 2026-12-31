@@ -1,10 +1,18 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { buildApp, makeDeps } from "#/main";
-import { hashOf, request, send, sendImage } from "./fixtures";
+import {
+  commitOf,
+  hashOf,
+  open,
+  OTHER_REPOSITORY_ID,
+  pullRequestClaims,
+  pushClaims,
+  send,
+  sendImage,
+  uploadRun,
+} from "./fixtures";
 
 const inputOf = async (prefix: string) => ({
-  branch: `${prefix} の変更`,
   images: [
     {
       kind: "changed",
@@ -20,7 +28,7 @@ const inputOf = async (prefix: string) => ({
 });
 
 const start = async (input: unknown) => {
-  const res = await send("POST", "/api/runs", input);
+  const res = await send("/api/runs", input);
   expect(res.status).toBe(200);
   return res.json<{ id: string; missing: string[] }>();
 };
@@ -30,23 +38,30 @@ const upload = async (prefix: string) => {
   const { id } = await start(await inputOf(prefix));
   for (const number of [1, 2, 3, 4])
     expect((await sendImage(`${prefix}${number}`)).status).toBe(200);
-  expect((await send("POST", `/api/runs/${id}/finish`)).status).toBe(200);
+  expect((await send(`/api/runs/${id}/finish`)).status).toBe(200);
   return id;
 };
 
 const image = (id: string, side: string, name: string) =>
-  request(`/runs/${id}/image/${side}/${encodeURIComponent(name)}`);
+  open(`/runs/${id}/image/${side}/${encodeURIComponent(name)}`);
 
 it("送信した結果を、画面が読む形で返す", async () => {
   const id = await upload("a");
 
-  const report = await request(`/runs/${id}/report.json`);
+  const report = await open(`/runs/${id}/report.json`);
   expect(await report.json()).toEqual({
     changed: ["sub/日本語 100% #1.png"],
     added: ["added.png"],
     deleted: ["deleted.png"],
     passed: ["passed.png"],
     passedCount: 1,
+    run: {
+      repository: "owner/repo-1001",
+      branch: "main",
+      commit: commitOf("a"),
+      pullRequest: null,
+      createdAt: expect.any(String) as string,
+    },
   });
   const before = await image(id, "before", "sub/日本語 100% #1.png");
   expect(before.headers.get("Content-Type")).toBe("image/png");
@@ -54,7 +69,8 @@ it("送信した結果を、画面が読む形で返す", async () => {
   expect(await (await image(id, "after", "sub/日本語 100% #1.png")).text()).toBe("a2");
   expect(await (await image(id, "after", "added.png")).text()).toBe("a3");
   expect(await (await image(id, "before", "deleted.png")).text()).toBe("a4");
-  expect(await (await request("/")).text()).toContain("a の変更");
+  const runs = await (await open("/runs.json")).json<{ id: string; diffCount: number }[]>();
+  expect(runs.find((run) => run.id === id)).toMatchObject({ diffCount: 3, imageCount: 4 });
 });
 
 it("手元の shot-viewer が配信しない画像は、配信しない", async () => {
@@ -82,58 +98,88 @@ it("同じ結果をもう一度送っても、画像は増えない", async () =
   const second = await start(await inputOf("c"));
 
   expect(second.missing).toEqual([]);
-  expect((await send("POST", `/api/runs/${second.id}/finish`)).status).toBe(200);
+  expect((await send(`/api/runs/${second.id}/finish`)).status).toBe(200);
   expect(await count()).toBe(before);
 });
 
 it("画像がそろうまでは、完了にも表示もできない", async () => {
   const { id } = await start(await inputOf("d"));
 
-  expect((await send("POST", `/api/runs/${id}/finish`)).status).toBe(409);
-  expect((await request(`/runs/${id}`)).status).toBe(404);
-  expect((await request(`/runs/${id}/report.json`)).status).toBe(404);
-  expect((await send("POST", "/api/runs/unknown/finish")).status).toBe(404);
+  expect((await send(`/api/runs/${id}/finish`)).status).toBe(409);
+  expect((await open(`/runs/${id}`)).status).toBe(404);
+  expect((await open(`/runs/${id}/report.json`)).status).toBe(404);
+  expect((await send("/api/runs/unknown/finish")).status).toBe(404);
 });
 
 it("内容がハッシュと一致しない画像は、保存しない", async () => {
   const hash = await hashOf("e1");
 
-  expect((await sendImage("別の内容", hash)).status).toBe(422);
-  expect(await env.IMAGES.head(`images/${hash}`)).toBeNull();
+  expect((await sendImage("別の内容", { hash })).status).toBe(422);
+  expect((await env.IMAGES.list({ prefix: `images/${hash}` })).objects).toEqual([]);
 });
 
 it("画像以外の種類と、同じ名前の画像を拒否する", async () => {
-  expect((await sendImage("<svg/>", undefined, "image/svg+xml")).status).toBe(400);
+  expect((await sendImage("<svg/>", { type: "image/svg+xml" })).status).toBe(400);
   const added = { kind: "added", name: "same.png", after: await hashOf("f1") };
-  expect((await send("POST", "/api/runs", { images: [added, added] })).status).toBe(400);
+  expect((await send("/api/runs", { images: [added, added] })).status).toBe(400);
 });
 
-it("認証の値がない送信と、間違っている送信を拒否する", async () => {
-  const hash = await hashOf("g1");
-  const init = (method: string, token?: string) => ({
-    method,
-    headers: { "Content-Type": "image/png", ...(token && { Authorization: `Bearer ${token}` }) },
-    body: "g1",
+it("同じ画像を同時に送っても、1 つだけ残る", async () => {
+  const results = await Promise.all([sendImage("h1"), sendImage("h1"), sendImage("h1")]);
+
+  expect(results.map(({ status }) => status)).toEqual([200, 200, 200]);
+  const { objects } = await env.IMAGES.list({ prefix: `images/${await hashOf("h1")}` });
+  expect(objects).toHaveLength(1);
+});
+
+it("PR では、番号とブランチをトークンから、最後のコミットを送られた値から記録する", async () => {
+  const claims = pullRequestClaims(12);
+  const input = { headCommit: commitOf("b"), images: [] };
+  const { id } = await (await send("/api/runs", input, { claims })).json<{ id: string }>();
+  await send(`/api/runs/${id}/finish`, {}, { claims });
+
+  expect(await (await open(`/runs/${id}/report.json`)).json()).toMatchObject({
+    run: { branch: "feature", commit: commitOf("b"), pullRequest: 12 },
   });
-  for (const [method, path] of [
-    ["POST", "/api/runs"],
-    ["PUT", `/api/images/${hash}`],
-    ["POST", "/api/runs/unknown/finish"],
-  ] as const) {
-    expect((await request(path, init(method))).status).toBe(401);
-    expect((await request(path, init(method, "wrong"))).status).toBe(401);
-  }
-  expect(await env.IMAGES.head(`images/${hash}`)).toBeNull();
 });
 
-it("サーバーに認証の値を設定していなければ、すべての送信を拒否する", async () => {
-  for (const uploadToken of [undefined, ""]) {
-    const app = buildApp((environment) => ({ ...makeDeps(environment), uploadToken }));
-    const res = await app.request(
-      "/api/runs",
-      { method: "POST", headers: { Authorization: "Bearer undefined" } },
-      env,
-    );
-    expect(res.status).toBe(401);
-  }
+it("push では、送られたコミットを使わない", async () => {
+  const input = { headCommit: commitOf("b"), images: [] };
+  const { id } = await (await send("/api/runs", input)).json<{ id: string }>();
+  await send(`/api/runs/${id}/finish`);
+
+  expect(await (await open(`/runs/${id}/report.json`)).json()).toMatchObject({
+    run: { commit: commitOf("a") },
+  });
+});
+
+it("ほかのリポジトリの実行は、完了にできない", async () => {
+  const { id } = await start({ images: [] });
+  const claims = pushClaims(commitOf("a"), "main", OTHER_REPOSITORY_ID);
+  expect((await send(`/api/runs/${id}/finish`, {}, { claims })).status).toBe(404);
+});
+
+const findBaseline = async (commits: string[], repositoryId?: string) => {
+  const claims = pushClaims(commitOf("f"), "main", repositoryId);
+  const res = await send("/api/runs/find-baseline", { commits }, { claims });
+  return (await res.json<{ baseline: { commit: string; images: { name: string }[] } | null }>())
+    .baseline;
+};
+
+it("比較元は、main の完了した実行のうち、先に指定したコミットのもの", async () => {
+  await uploadRun({ "old.png": "old" }, { claims: pushClaims(commitOf("1")) });
+  await uploadRun({ "new.png": "new" }, { claims: pushClaims(commitOf("2")) });
+  await uploadRun({ "branch.png": "branch" }, { claims: pushClaims(commitOf("3"), "feature") });
+  await uploadRun({ "pr.png": "pr" }, { claims: { ...pullRequestClaims(1), sha: commitOf("4") } });
+  await send("/api/runs", { images: [] }, { claims: pushClaims(commitOf("5")) }); // 送信の途中
+
+  const commits = ["5", "4", "3", "2", "1"].map(commitOf);
+  expect(await findBaseline(commits)).toEqual({
+    commit: commitOf("2"),
+    images: [{ name: "new.png", hash: await hashOf("new") }],
+  });
+  expect((await findBaseline([commitOf("1"), commitOf("2")]))?.commit).toBe(commitOf("1"));
+  expect(await findBaseline([commitOf("3"), commitOf("9")])).toBeNull();
+  expect(await findBaseline([])).toBeNull();
+  expect(await findBaseline(commits, OTHER_REPOSITORY_ID)).toBeNull();
 });

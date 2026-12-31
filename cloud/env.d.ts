@@ -1,4 +1,4 @@
-/** wrangler.jsonc と .dev.vars の値。追加したら、ここにも書く */
+/** wrangler.jsonc の値。追加したら、ここにも書く */
 declare global {
   // cloudflare:workers の env の型を、このアプリの Env にする
   namespace Cloudflare {
@@ -9,9 +9,14 @@ declare global {
     DB: D1Database;
     IMAGES: R2Bucket;
     ASSETS: Fetcher;
-    /** 結果を送信するときの認証に使う値。未設定なら、送信をすべて拒否する */
-    UPLOAD_TOKEN?: string;
+    ACCESS_TEAM_DOMAIN: string;
+    ACCESS_AUD: string;
+    /** 形は src/domains/run/rules.ts の repositoriesSchema で確認する */
+    REPOSITORIES: unknown;
   }
+
+  /** 手元の開発（pnpm dev）なら true。wrangler.jsonc の define で決まる */
+  const IS_LOCAL: boolean;
 }
 
 export {};

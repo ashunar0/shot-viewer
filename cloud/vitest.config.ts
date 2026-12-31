@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 const migrations = await readD1Migrations("./migrations");
 
 export default defineConfig({
+  define: { IS_LOCAL: "false" },
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },

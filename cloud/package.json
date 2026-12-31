@@ -8,14 +8,15 @@
     "#/*": "./src/*.ts"
   },
   "scripts": {
-    "dev": "wrangler dev --port 8787",
+    "dev": "wrangler dev --port 8787 --define IS_LOCAL:true",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
-    "build": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "deploy": "pnpm --dir .. build:cloud && wrangler deploy",
+    "build": "pnpm --dir .. build:cloud && wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply DB --local"
   },
@@ -23,6 +24,7 @@
     "drizzle-orm": "^0.45.2",
     "hono": "^5.0.0",
     "hono-kit": "0.24.0",
+    "jose": "^6.3.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

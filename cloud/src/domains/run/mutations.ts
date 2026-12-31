@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "#/db/index";
 import { runImagesTable, runsTable } from "#/db/schema";
 import { afterOf, beforeOf, type RunImage } from "./rules";
@@ -20,3 +20,9 @@ export const finishRunRow = (db: Db, id: string, now: Date) =>
     .update(runsTable)
     .set({ finishedAt: now })
     .where(and(eq(runsTable.id, id), isNull(runsTable.finishedAt)));
+
+export const deleteRunImagesIn = (db: Db, runIds: SQLWrapper) =>
+  db.delete(runImagesTable).where(inArray(runImagesTable.runId, runIds));
+
+export const deleteRunsIn = (db: Db, runIds: SQLWrapper) =>
+  db.delete(runsTable).where(inArray(runsTable.id, runIds)).returning({ id: runsTable.id });

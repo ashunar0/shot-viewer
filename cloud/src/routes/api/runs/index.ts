@@ -11,5 +11,5 @@ export const POST = createHandler(
     json: runInputSchema,
     response: { 200: z.object({ id: z.string(), missing: z.array(z.string()) }) },
   },
-  (c, { json }) => startRun(c.var.deps.db, json, c.get("now")),
+  (c, { json }) => startRun(c.var.deps.db, c.var.source, json, c.get("now")),
 );

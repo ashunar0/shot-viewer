@@ -1,7 +1,6 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "#/db/index";
 import { imagesTable } from "#/db/schema";
-import { keyOf } from "./rules";
 
 /** 保存していない画像のハッシュ。重複は除く */
 export const listMissingHashes = async (db: Db, hashes: string[]) => {
@@ -13,4 +12,7 @@ export const listMissingHashes = async (db: Db, hashes: string[]) => {
   return rows.map(({ hash }) => hash);
 };
 
-export const findImageFile = (bucket: R2Bucket, hash: string) => bucket.get(keyOf(hash));
+export const findImageFile = async (db: Db, bucket: R2Bucket, hash: string) => {
+  const image = await db.select().from(imagesTable).where(eq(imagesTable.hash, hash)).get();
+  return image && ((await bucket.get(image.key)) ?? undefined);
+};

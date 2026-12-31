@@ -3,4 +3,5 @@ migrations/meta/
 
 # Generated. Do not format
 pnpm-lock.yaml
+dist/
 
