@@ -5,13 +5,17 @@ import { IMAGE_TYPES, readReport, resolveInside, typeOf } from "./server.mjs";
 
 export const hashOf = (content) => createHash("sha256").update(content).digest("hex");
 
-/** 比較結果と、サーバーにまだない画像を送る。headCommit は、PR の最後のコミット */
-export async function upload(jsonPath, client, { headCommit } = {}) {
+/**
+ * 比較結果と、サーバーにまだない画像を送る。headCommit は、PR の最後のコミット。
+ * replacements は、変更後の画像の代わりに送る画像のパス（名前ごと）
+ */
+export async function upload(jsonPath, client, { headCommit, replacements = new Map() } = {}) {
   const report = await readReport(jsonPath);
   const files = new Map(); // ハッシュごとに、画像のパスと種類
   const addFile = async (side, name) => {
     const type = typeOf(IMAGE_TYPES, name);
-    const path = type && (await resolveInside(report.dirs[side], name));
+    const replacement = side === "after" && replacements.get(name);
+    const path = type && (replacement || (await resolveInside(report.dirs[side], name)));
     if (!path) throw new Error(`${side === "before" ? "変更前" : "変更後"}の画像がありません: ${name}`);
     const hash = hashOf(await readFile(path));
     files.set(hash, { path, type });

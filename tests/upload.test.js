@@ -115,6 +115,18 @@ test("一覧を送り、サーバーにない画像だけを 1 回ずつ送る",
   expect(received.filter((line) => line.startsWith("PUT"))).toEqual([]);
 });
 
+test("以前の画像に置き換えた画像は、以前の画像のハッシュと内容を送る", async () => {
+  const path = await writeReport("reg.json", items);
+  await writeFile(join(root, "previous.png"), "以前の画像");
+  await upload(path, clientFor(address), { replacements: new Map([["a.png", join(root, "previous.png")]]) });
+
+  expect(received.input.images[0]).toEqual({
+    kind: "changed", name: "a.png", before: hashOf("before a"), after: hashOf("以前の画像"),
+  });
+  expect(saved.get(hashOf("以前の画像")).body).toBe("以前の画像");
+  expect(saved.has(hashOf("after a"))).toBe(false);
+});
+
 test("認証できない場合と、接続できない場合は、エラーにする", async () => {
   const path = await writeReport("reg.json", items);
   // 宛先が違うトークン

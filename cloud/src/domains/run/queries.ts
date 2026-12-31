@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm";
 import type { Db } from "#/db/index";
 import { runImagesTable, runsTable } from "#/db/schema";
-import { retentionMs, type Side } from "./rules";
+import { retentionMs, type PreviousInput, type Side } from "./rules";
 
 const LIST_LIMIT = 50;
 
@@ -84,6 +84,37 @@ export const findBaseline = async (db: Db, repositoryId: string, commits: string
     .limit(1)
     .get();
 };
+
+/** rules.ts の toScope と同じ値 */
+const scopeOf = sql<string>`CASE WHEN ${runsTable.pullRequest} IS NULL
+  THEN 'commit/' || ${runsTable.commit} ELSE 'pr/' || ${runsTable.pullRequest} END`;
+
+/** 同じ範囲で、最後に完了した実行 */
+export const findLatestRun = (db: Db, repositoryId: string, scope: string) =>
+  db
+    .select()
+    .from(runsTable)
+    .where(
+      and(
+        eq(runsTable.repositoryId, repositoryId),
+        eq(scopeOf, scope),
+        isNotNull(runsTable.finishedAt),
+      ),
+    )
+    .orderBy(desc(runsTable.createdAt))
+    .limit(1)
+    .get();
+
+/** 実行の中の、名前と変更前が同じ画像の、変更後のハッシュ */
+export const listAfterHashes = (db: Db, runId: string, images: PreviousInput["images"]) =>
+  db.all<{ name: string; hash: string }>(sql`
+    SELECT ${runImagesTable.name} AS name, ${runImagesTable.afterHash} AS hash
+    FROM json_each(${JSON.stringify(images)}) AS input
+    JOIN ${runImagesTable} ON ${runImagesTable.runId} = ${runId}
+      AND ${runImagesTable.name} = input.value ->> 'name'
+      AND ${runImagesTable.beforeHash} IS input.value ->> 'before'
+    WHERE ${runImagesTable.kind} <> 'passed' AND ${runImagesTable.afterHash} IS NOT NULL
+  `);
 
 /** 保存期間が過ぎた実行の条件。main の最新は、次の比較元になるので含めない */
 const isExpired = (db: Db, now: Date) => {

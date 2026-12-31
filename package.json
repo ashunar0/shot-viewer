@@ -22,6 +22,8 @@
     "ci.mjs",
     "cli.mjs",
     "client.mjs",
+    "compare.mjs",
+    "previous.mjs",
     "server.mjs",
     "upload.mjs",
     "dist",

@@ -71,6 +71,13 @@ export const toSource = (
   };
 };
 
+/**
+ * 承認や以前の画像を引き継ぐ範囲。PR は同じ PR の中、push は同じコミットの再実行の中だけ。
+ * queries.ts の scopeOf も、同じ形にする
+ */
+export const toScope = ({ pullRequest, commit }: Pick<Source, "pullRequest" | "commit">) =>
+  pullRequest === null ? `commit/${commit}` : `pr/${pullRequest}`;
+
 export const SourceNotAllowed = {
   code: "SOURCE_NOT_ALLOWED",
   message: "このリポジトリまたはイベントからは送信できません",
@@ -93,6 +100,12 @@ const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
 
 /** 比較元を探すコミット。先にあるものを優先する */
 export const baselineInputSchema = z.object({ commits: z.array(commitSchema).max(1000) });
+
+/** 以前の画像を探す、差分のある画像。before は比較元のハッシュで、追加された画像なら null */
+export const previousInputSchema = z.object({
+  images: z.array(z.object({ name, before: hashSchema.nullable() })).max(5000),
+});
+export type PreviousInput = z.infer<typeof previousInputSchema>;
 
 export const runInputSchema = z.object({
   /**

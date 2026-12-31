@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { createClient, fetchWithRetry, git, mapLimit } from "./client.mjs";
 import { IMAGE_TYPES, typeOf } from "./server.mjs";
+import { compareImages } from "./compare.mjs";
+import { usePreviousImages } from "./previous.mjs";
 import { hashOf, upload } from "./upload.mjs";
 
 const HISTORY_LIMIT = 1000;
@@ -30,7 +32,11 @@ export async function runCi(shotsDir, { server, matchingThreshold, thresholdPixe
     }
     const json = join(work, "reg.json");
     await compareImages({ after, before, diff: join(work, "diff"), json, matchingThreshold, thresholdPixel });
-    const result = await upload(json, client, { headCommit: event.pull_request?.head.sha });
+    const replacements = await usePreviousImages(json, {
+      client, before, after, shots, work, matchingThreshold, thresholdPixel,
+    });
+    if (replacements.size) log(`${replacements.size} 枚は、以前の実行の画像と見た目が同じなので、以前の画像を使います`);
+    const result = await upload(json, client, { headCommit: event.pull_request?.head.sha, replacements });
     log(`画像 ${result.total} 枚のうち、サーバーにない ${result.sent} 枚を送信しました`);
     log(result.url);
     await setCommitStatus({ env, event, log, url: result.url, description: describe(result.diffCount, baseline) });
@@ -81,18 +87,6 @@ async function prepareBaseline(images, { client, before, after, shots }) {
     return isSame ? 0 : 1;
   });
   return downloads.reduce((sum, count) => sum + count, 0);
-}
-
-async function compareImages({ after, before, diff, json, matchingThreshold, thresholdPixel }) {
-  const { compare } = await import("reg-cli").catch((error) => {
-    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    throw new Error("reg-cli がインストールされていません。reg-cli を devDependencies に追加してください");
-  });
-  await new Promise((resolve, reject) => {
-    compare({ actualDir: after, expectedDir: before, diffDir: diff, json, matchingThreshold, thresholdPixel })
-      .on("complete", resolve)
-      .on("error", reject);
-  });
 }
 
 const describe = (diffCount, baseline) => {
