@@ -4,16 +4,21 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { createClient } from "../client.mjs";
 import { upload } from "../upload.mjs";
 
 const hashOf = (body) => createHash("sha256").update(body).digest("hex");
-const env = { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "owner/repo", GITHUB_REF_NAME: "main", GITHUB_SHA: "abc" };
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+/** OIDC トークンの代わり。宛先と期限だけを入れる */
+const tokenOf = (aud, exp) => `${encode({ alg: "RS256" })}.${encode({ aud, exp })}.x`;
 
 let root;
 let server;
 let address;
 let received;
 let saved;
+let tokenRequests;
+let tokenSeconds;
 
 // 受け取った画像を覚えておく、送信先の代わりのサーバー
 beforeAll(async () => {
@@ -31,8 +36,14 @@ beforeAll(async () => {
   server = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
+    const url = new URL(req.url, address);
     const reply = (status, json) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(json));
-    if (req.headers.authorization !== "Bearer secret") return reply(401, { error: {} });
+    if (url.pathname === "/token") {
+      tokenRequests.push(req.headers.authorization);
+      return reply(200, { value: tokenOf(url.searchParams.get("audience"), Date.now() / 1000 + tokenSeconds) });
+    }
+    const [, claims] = (req.headers.authorization ?? "").split(".");
+    if (JSON.parse(Buffer.from(claims, "base64url")).aud !== address) return reply(401, { error: {} });
     received.push(`${req.method} ${req.url.split("/").slice(0, 3).join("/")}`);
     if (req.url === "/api/runs") {
       received.input = JSON.parse(body);
@@ -43,7 +54,7 @@ beforeAll(async () => {
       saved.set(req.url.split("/").at(-1), { body, type: req.headers["content-type"] });
       return reply(200, { ok: true });
     }
-    reply(200, { url: "https://example.com/runs/1" });
+    reply(200, { ok: true });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   address = `http://127.0.0.1:${server.address().port}`;
@@ -57,7 +68,21 @@ afterAll(async () => {
 beforeEach(() => {
   received = [];
   saved = new Map();
+  tokenRequests = [];
+  tokenSeconds = 300;
 });
+
+const clientFor = (server, env = {}) =>
+  createClient({
+    server,
+    cwd: root,
+    env: {
+      GITHUB_ACTIONS: "true",
+      ACTIONS_ID_TOKEN_REQUEST_URL: `${address}/token?api-version=2`,
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request",
+      ...env,
+    },
+  });
 
 const writeReport = async (name, items) => {
   await writeFile(join(root, name), JSON.stringify({ expectedDir: "before", actualDir: "after", ...items }));
@@ -72,13 +97,10 @@ const items = {
 
 test("一覧を送り、サーバーにない画像だけを 1 回ずつ送る", async () => {
   const path = await writeReport("reg.json", items);
-  const first = await upload(path, { server: address, token: "secret", env });
+  const first = await upload(path, clientFor(address));
 
-  expect(first).toEqual({ url: "https://example.com/runs/1", sent: 4, total: 4 });
+  expect(first).toEqual({ url: `${address}/runs/1`, sent: 4, total: 4, diffCount: 3 });
   expect(received.input).toEqual({
-    repository: "owner/repo",
-    branch: "main",
-    commit: "abc",
     images: [
       { kind: "changed", name: "a.png", before: hashOf("before a"), after: hashOf("after a") },
       { kind: "added", name: "added.png", after: hashOf("added") },
@@ -89,21 +111,35 @@ test("一覧を送り、サーバーにない画像だけを 1 回ずつ送る",
   expect(saved.get(hashOf("added"))).toEqual({ body: "added", type: "image/png" });
 
   received = [];
-  expect((await upload(path, { server: address, token: "secret", env })).sent).toBe(0);
+  expect((await upload(path, clientFor(address))).sent).toBe(0);
   expect(received.filter((line) => line.startsWith("PUT"))).toEqual([]);
 });
 
 test("認証できない場合と、接続できない場合は、エラーにする", async () => {
   const path = await writeReport("reg.json", items);
-  await expect(upload(path, { server: address, token: "wrong", env })).rejects.toThrow("認証できません");
-  await expect(upload(path, { server: "http://127.0.0.1:1", token: "secret", env })).rejects.toThrow("接続できません");
+  // 宛先が違うトークン
+  const other = address.replace("127.0.0.1", "localhost");
+  await expect(upload(path, clientFor(other))).rejects.toThrow("認証できません");
+  await expect(upload(path, clientFor("http://127.0.0.1:1"))).rejects.toThrow("接続できません");
+  const env = { ACTIONS_ID_TOKEN_REQUEST_URL: undefined };
+  await expect(upload(path, clientFor(address, env))).rejects.toThrow("id-token: write");
+});
+
+test("OIDC トークンは使い回し、期限が近ければ取得し直す", async () => {
+  const path = await writeReport("reg.json", items);
+  await upload(path, clientFor(address));
+  expect(tokenRequests).toEqual(["Bearer request"]);
+
+  tokenSeconds = 30;
+  await upload(path, clientFor(address));
+  expect(tokenRequests.length).toBeGreaterThan(2);
 });
 
 test("画像がない場合と、フォルダの外を指す場合は、何も送らない", async () => {
   await writeFile(join(root, "outside.png"), "outside");
   for (const name of ["missing.png", "../outside.png"]) {
     const path = await writeReport("invalid.json", { failedItems: [name] });
-    await expect(upload(path, { server: address, token: "secret", env })).rejects.toThrow(`画像がありません: ${name}`);
+    await expect(upload(path, clientFor(address))).rejects.toThrow(`画像がありません: ${name}`);
   }
   expect(received).toEqual([]);
 });
