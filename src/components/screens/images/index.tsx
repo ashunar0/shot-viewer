@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Alert, Badge, Button, Link } from "@design-css/react";
 import type { ReviewController } from "../../../domains/report/client/useReview";
 import {
+  countReviews,
   isPartial,
   kindLabels,
   kinds,
@@ -17,6 +19,7 @@ import { SubjectName } from "../../widgets/subjectName";
 import { ReviewBadge } from "../../widgets/review";
 import { ImageCard } from "./imageCard";
 import { ReviewBar } from "./reviewBar";
+import { ReviewResult } from "./reviewResult";
 
 type ImagesScreenProps = {
   summary: Summary;
@@ -52,7 +55,15 @@ export function ImagesScreen({
     review: review && reviewSubject(subject, review.decisions),
   }));
   const unreviewed = rows.filter((row) => row.review?.state === "unreviewed");
-  const shown = isFiltered ? unreviewed : rows;
+  // すべて確認したら結果を表示し、画像は「画像を表示」を押すまで表示しない
+  const isComplete = !!review && rows.length > 0 && !unreviewed.length;
+  const [isExpanded, setIsExpanded] = useState(false);
+  if (isExpanded && !isComplete) setIsExpanded(false);
+  const hasCards = !isComplete || isExpanded;
+  // 却下したコンポーネントを先に並べる
+  const isRejected = (row: (typeof rows)[number]) => row.review?.state === "rejected";
+  const completed = [...rows.filter(isRejected), ...rows.filter((row) => !isRejected(row))];
+  const shown = isComplete ? completed : isFiltered ? unreviewed : rows;
   return (
     <main className="mx-auto max-w-350 px-8 pt-10 pb-20">
       {run && (
@@ -94,7 +105,8 @@ export function ImagesScreen({
         </Alert>
       )}
       {review?.isGithubOutdated && <GithubAlert onResend={review.resend} />}
-      {review && subjects.length > 0 && (
+      {isComplete && <ReviewResult counts={countReviews(rows.flatMap((row) => row.review ?? []))} run={run} />}
+      {review && unreviewed.length > 0 && (
         <ReviewBar
           unreviewedCount={unreviewed.length}
           imageCount={unreviewed.reduce((sum, row) => sum + (row.review?.unreviewed.length ?? 0), 0)}
@@ -107,14 +119,24 @@ export function ImagesScreen({
         />
       )}
       {shown.length ? (
-        <Overview rows={shown} />
+        // 移動先のカードを、ブラウザがリンク先に移動する前に表示する
+        <Overview rows={shown} onSelect={() => flushSync(() => setIsExpanded(isComplete))} />
       ) : (
-        <p className="py-7 text-center text-fg-muted">
-          {subjects.length ? "未確認の差分はありません。" : "差分はありません。"}
-        </p>
+        <p className="py-7 text-center text-fg-muted">差分はありません。</p>
+      )}
+      {isComplete && (
+        <Button
+          size="sm"
+          emphasis="outline"
+          className="mb-6"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          {isExpanded ? "画像を非表示" : "画像を表示"}
+        </Button>
       )}
       <div className="space-y-6">
-        {shown.map(({ subject, review: subjectReview }) => (
+        {hasCards && shown.map(({ subject, review: subjectReview }) => (
           <ImageCard
             key={subject.id}
             subject={subject}
@@ -161,8 +183,10 @@ const Count = ({ label, value }: { label: string; value: number }) => (
   </div>
 );
 
+type OverviewProps = { rows: { subject: Subject; review?: SubjectReview }[]; onSelect: () => void };
+
 /** スクロールしなくても、差分のあるコンポーネントがすべてわかるように、名前を並べる */
-function Overview({ rows }: { rows: { subject: Subject; review?: SubjectReview }[] }) {
+function Overview({ rows, onSelect }: OverviewProps) {
   return (
     <nav aria-labelledby="overview" className="py-6">
       <h2 id="overview" className="mb-2.5 font-semibold">
@@ -172,7 +196,7 @@ function Overview({ rows }: { rows: { subject: Subject; review?: SubjectReview }
         {rows.map(({ subject, review }) => (
           <li key={subject.id}>
             <Button asChild emphasis="outline" size="sm" className="font-normal">
-              <a href={`#${encodeURIComponent(subject.id)}`}>
+              <a href={`#${encodeURIComponent(subject.id)}`} onClick={onSelect}>
                 <span>
                   <SubjectName subject={subject} />
                 </span>

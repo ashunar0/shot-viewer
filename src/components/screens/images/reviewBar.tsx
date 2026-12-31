@@ -13,7 +13,7 @@ type ReviewBarProps = {
   onApproveAll: () => void;
 };
 
-/** 未確認の件数と、確認の開始、一括の操作 */
+/** 未確認の件数と、確認の開始、一括の操作。未確認がある間だけ表示する */
 export function ReviewBar({
   unreviewedCount,
   imageCount,
@@ -36,7 +36,7 @@ export function ReviewBar({
         <div className="ml-auto flex items-center gap-2">
           <Dialog.Root>
             <Dialog.Trigger asChild>
-              <Button size="sm" emphasis="outline" disabled={!unreviewedCount}>
+              <Button size="sm" emphasis="outline">
                 すべて承認
               </Button>
             </Dialog.Trigger>
@@ -57,7 +57,7 @@ export function ReviewBar({
               </Dialog.Footer>
             </Dialog.Content>
           </Dialog.Root>
-          <Button tone="accent" disabled={!unreviewedCount} onClick={onStart}>
+          <Button tone="accent" onClick={onStart}>
             確認を開始
           </Button>
         </div>

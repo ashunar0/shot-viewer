@@ -59,6 +59,10 @@ export type RunSource = {
   createdAt: string;
 };
 
+/** GitHub の PR。PR の実行でなければ undefined */
+export const pullRequestUrl = ({ repository, pullRequest }: RunSource) =>
+  pullRequest === null ? undefined : `https://github.com/${repository}/pull/${pullRequest}`;
+
 /** 実行の一覧の 1 行 */
 export type RunSummary = RunSource & {
   id: string;
@@ -181,6 +185,13 @@ export function reviewSubject({ items }: Subject, decisions: Decisions): Subject
   if (state === "unreviewed") return { state, unreviewed };
   const last = records.filter(({ decision }) => decision === state).toSorted((a, b) => b.at.localeCompare(a.at))[0];
   return { state, unreviewed, last };
+}
+
+/** 状態ごとの、コンポーネントの数 */
+export function countReviews(reviews: SubjectReview[]): Record<ReviewState, number> {
+  const counts = { unreviewed: 0, rejected: 0, approved: 0 };
+  for (const { state } of reviews) counts[state]++;
+  return counts;
 }
 
 /** 次の未確認のコンポーネント。最後まで進んだら、先頭に戻って探す */

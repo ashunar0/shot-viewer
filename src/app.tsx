@@ -82,7 +82,7 @@ function Screens({ report }: { report: Report }) {
 
   const review = useReview(report.review, { onSaveError: showSaveError, onGithubError: showGithubError });
   /** 状態が変わる画像だけを対象にする。「取り消し」で、もとから承認済みの画像まで取り消さない */
-  const decide = (targets: Subject[], decision: Decision | "none", title: string, description?: string) => {
+  const decide = (targets: Subject[], decision: Decision | "none", title: string) => {
     if (!review) return;
     const names = targets
       .flatMap(({ items }) => items.map(({ name }) => name))
@@ -91,21 +91,24 @@ function Screens({ report }: { report: Report }) {
     review.decide({ names, decision });
     if (decision === "none") return showDecision({ title });
     const undo = { label: "取り消し", onClick: () => review.decide({ names, decision: "none" }) };
-    showDecision({ type: "success", title, description, action: undo });
+    showDecision({ type: "success", title, action: undo });
   };
-  const decideSubject = (target: Subject, decision: Decision | "none", description?: string) => {
+  const decideSubject = (target: Subject, decision: Decision | "none") => {
     const action = { approved: "を承認しました", rejected: "を却下しました", none: "を未確認に戻しました" }[decision];
-    decide([target], decision, `${nameOf(target)} ${action}`, description);
+    decide([target], decision, `${nameOf(target)} ${action}`);
   };
 
-  // 1 件の画面で選択した条件を一覧にも反映し、一覧に戻ったときに、見ていたカードの位置に移動する
+  // 1 件の画面で選択した条件を一覧にも反映し、一覧に戻ったときに、見ていたカードの位置に移動する。
+  // すべて確認したあとはカードを表示しないので、結果が見えるように先頭に移動する
   const lastId = useRef<string>(undefined);
   useLayoutEffect(() => {
     if (subject && item) {
       setSelection((current) => ({ ...current, [subject.id]: item }));
       lastId.current = subject.id;
     } else if (lastId.current) {
-      document.getElementById(lastId.current)?.scrollIntoView();
+      const card = document.getElementById(lastId.current);
+      if (card) card.scrollIntoView();
+      else scrollTo(0, 0);
       lastId.current = undefined;
     }
   }, [subject, item]);
@@ -121,8 +124,8 @@ function Screens({ report }: { report: Report }) {
   const nextSubject = review && subject && nextUnreviewed(subjects, subject, review.decisions);
   /** 1 件の画面での操作。続けて次の未確認を表示する */
   const decideAndMove = (target: Subject, decision: Decision | "none") => {
-    if (decision === "none") return decideSubject(target, decision);
-    decideSubject(target, decision, nextSubject ? undefined : "すべての差分を確認しました");
+    decideSubject(target, decision);
+    if (decision === "none") return;
     if (nextSubject) show(itemOf(nextSubject));
     else navigate({ view: "2up" });
   };

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { nextUnreviewed, reviewSubject, summarize } from "../src/domains/report/rules.ts";
+import { countReviews, nextUnreviewed, pullRequestUrl, reviewSubject, summarize } from "../src/domains/report/rules.ts";
 
 const { subjects } = summarize({
   changed: ["A--light.png", "A--dark.png", "B--light.png", "C--light.png"],
@@ -25,4 +25,15 @@ test("次の未確認は、うしろから先頭に戻って探し、表示中�
   expect(nextUnreviewed(subjects, a, decisionsOf({ "B--light.png": "rejected" }))).toBe(c);
   expect(nextUnreviewed(subjects, c, decisionsOf({}))).toBe(a);
   expect(nextUnreviewed(subjects, b, decisionsOf({ "A--light.png": "approved", "A--dark.png": "approved", "C--light.png": "approved" }))).toBeUndefined();
+});
+
+test("状態ごとに、コンポーネントの数を数える", () => {
+  const decisions = decisionsOf({ "A--light.png": "approved", "A--dark.png": "rejected", "B--light.png": "approved" });
+  expect(countReviews(subjects.map((subject) => reviewSubject(subject, decisions)))).toEqual({ unreviewed: 1, rejected: 1, approved: 1 });
+});
+
+test("GitHub の PR の URL は、PR の実行だけにある", () => {
+  const run = { repository: "owner/repo", branch: "feature", commit: "0", createdAt: "" };
+  expect(pullRequestUrl({ ...run, pullRequest: 12 })).toBe("https://github.com/owner/repo/pull/12");
+  expect(pullRequestUrl({ ...run, pullRequest: null })).toBeUndefined();
 });
