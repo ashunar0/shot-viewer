@@ -6,7 +6,6 @@ import {
   kindLabels,
   kinds,
   reviewSubject,
-  type Decision,
   type ReportItem,
   type RunSource,
   type Subject,
@@ -31,7 +30,6 @@ type ImagesScreenProps = {
   onOpen: (item: ReportItem) => void;
   /** 承認の状態。npx shot-viewer では undefined */
   review?: ReviewController;
-  onDecide: (subject: Subject, decision: Decision | "none") => void;
   /** 未確認のコンポーネントをすべて承認する */
   onApproveAll: (subjects: Subject[]) => void;
 };
@@ -45,7 +43,6 @@ export function ImagesScreen({
   onSelect,
   onOpen,
   review,
-  onDecide,
   onApproveAll,
 }: ImagesScreenProps) {
   const { subjects, subjectCount, itemCount, imageCount } = summary;
@@ -105,6 +102,7 @@ export function ImagesScreen({
           canApprove={review.canApprove}
           isFiltered={isFiltered}
           onFilter={setIsFiltered}
+          onStart={() => unreviewed[0] && onOpen(itemOf(unreviewed[0].subject))}
           onApproveAll={() => onApproveAll(unreviewed.map(({ subject }) => subject))}
         />
       )}
@@ -125,8 +123,6 @@ export function ImagesScreen({
             onSelect={(item) => onSelect(subject, item)}
             onOpen={onOpen}
             review={subjectReview}
-            canApprove={!!review?.canApprove}
-            onDecide={(decision) => onDecide(subject, decision)}
           />
         ))}
       </div>

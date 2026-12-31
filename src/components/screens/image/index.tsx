@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, IconButton, Progress, Tabs } from "@design-css/react";
 import type { ReviewController } from "../../../domains/report/client/useReview";
 import { reviewSubject, type Decision, type ReportItem, type Subject } from "../../../domains/report/rules";
@@ -6,11 +6,14 @@ import { useKeys } from "../../../lib/useKeys";
 import { routeHref, type View } from "../../../lib/useRoute";
 import { Hint } from "../../shared/hint";
 import { BackToListIcon, NextIcon, PreviousIcon } from "../../shared/icons";
-import { useComparison } from "../../widgets/comparison/loadComparison";
+import { preloadComparison, useComparison } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
-import { ReviewActions } from "../../widgets/review";
 import { SubjectChanges, SubjectName } from "../../widgets/subjectName";
+import { ReviewActions } from "./reviewActions";
 import { Stage } from "./stage";
+
+/** 画像を表示してから、承認と却下を受け付けるまでの時間（ミリ秒）。ダブルクリックで、次の画像まで承認するのを防ぐ */
+const GUARD_MS = 300;
 
 type ImageScreenProps = {
   subject: Subject;
@@ -29,6 +32,8 @@ type ImageScreenProps = {
   review?: ReviewController;
   /** 未確認のコンポーネントの数 */
   unreviewedCount?: number;
+  /** 承認または却下したあとに表示する画像。先に読み込んでおく */
+  nextItem?: ReportItem;
   onDecide: (decision: Decision | "none") => void;
 };
 
@@ -45,6 +50,7 @@ export function ImageScreen({
   onBack,
   review,
   unreviewedCount,
+  nextItem,
   onDecide,
 }: ImageScreenProps) {
   const loaded = useComparison(item);
@@ -56,9 +62,18 @@ export function ImageScreen({
   };
   const subjectReview = review && reviewSubject(subject, review.decisions);
   const isReady = loaded?.item === item && !!loaded.data;
+  const shownAt = useRef(0);
+  useEffect(() => {
+    if (!isReady) return;
+    shownAt.current = performance.now();
+    if (nextItem) preloadComparison(nextItem);
+  }, [isReady, item, nextItem]);
+  const decide = (decision: Decision | "none") => {
+    if (performance.now() - shownAt.current >= GUARD_MS) onDecide(decision);
+  };
   // 押し続けたときに、見ていない画像まで承認しないようにする
   const decideByKey = (decision: Decision) => (isRepeat: boolean) => {
-    if (!isRepeat && isReady && review?.canApprove && subjectReview?.state === "unreviewed") onDecide(decision);
+    if (!isRepeat && isReady && review?.canApprove && subjectReview?.state === "unreviewed") decide(decision);
   };
   useKeys({
     ...(review && { a: decideByKey("approved"), d: decideByKey("rejected") }),
@@ -77,6 +92,7 @@ export function ImageScreen({
       // マウスで切り替えたあとも、矢印キーで前後のコンポーネントに移動できるように、タブからフォーカスを外す
       onClick={(event) => event.detail > 0 && (document.activeElement as HTMLElement).blur()}
       className="min-h-dvh bg-surface-muted"
+      data-keep-gutter={!!review || undefined}
     >
       <header className="sticky top-0 z-3 bg-surface">
         <Progress aria-label="表示中のコンポーネントの位置" value={position} max={total} />
@@ -127,8 +143,7 @@ export function ImageScreen({
                   review={subjectReview}
                   canApprove={review.canApprove}
                   isReady={isReady}
-                  hasKeys
-                  onDecide={onDecide}
+                  onDecide={decide}
                 />
               </>
             )}

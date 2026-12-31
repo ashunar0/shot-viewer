@@ -8,10 +8,12 @@ type ReviewBarProps = {
   canApprove: boolean;
   isFiltered: boolean;
   onFilter: (isFiltered: boolean) => void;
+  /** 最初の未確認のコンポーネントを、1 件の画面で開く */
+  onStart: () => void;
   onApproveAll: () => void;
 };
 
-/** 未確認の件数と、一括の操作 */
+/** 未確認の件数と、確認の開始、一括の操作 */
 export function ReviewBar({
   unreviewedCount,
   imageCount,
@@ -19,6 +21,7 @@ export function ReviewBar({
   canApprove,
   isFiltered,
   onFilter,
+  onStart,
   onApproveAll,
 }: ReviewBarProps) {
   return (
@@ -30,29 +33,34 @@ export function ReviewBar({
         未確認のみ表示
       </Switch>
       {canApprove && (
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <Button size="sm" emphasis="outline" className="ml-auto" disabled={!unreviewedCount}>
-              すべて承認
-            </Button>
-          </Dialog.Trigger>
-          <Dialog.Content>
-            <Dialog.Title>すべて承認</Dialog.Title>
-            <Dialog.Description>
-              未確認の {unreviewedCount} 件（{imageCount} 枚）を承認します。
-            </Dialog.Description>
-            <Dialog.Footer>
-              <Dialog.CloseTrigger asChild>
-                <Button emphasis="outline">キャンセル</Button>
-              </Dialog.CloseTrigger>
-              <Dialog.CloseTrigger asChild>
-                <Button tone="accent" onClick={onApproveAll}>
-                  承認
-                </Button>
-              </Dialog.CloseTrigger>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Root>
+        <div className="ml-auto flex items-center gap-2">
+          <Dialog.Root>
+            <Dialog.Trigger asChild>
+              <Button size="sm" emphasis="outline" disabled={!unreviewedCount}>
+                すべて承認
+              </Button>
+            </Dialog.Trigger>
+            <Dialog.Content>
+              <Dialog.Title>すべて承認</Dialog.Title>
+              <Dialog.Description>
+                未確認の {unreviewedCount} 件（{imageCount} 枚）を承認します。
+              </Dialog.Description>
+              <Dialog.Footer>
+                <Dialog.CloseTrigger asChild>
+                  <Button emphasis="outline">キャンセル</Button>
+                </Dialog.CloseTrigger>
+                <Dialog.CloseTrigger asChild>
+                  <Button tone="accent" onClick={onApproveAll}>
+                    承認
+                  </Button>
+                </Dialog.CloseTrigger>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Root>
+          <Button tone="accent" disabled={!unreviewedCount} onClick={onStart}>
+            確認を開始
+          </Button>
+        </div>
       )}
     </div>
   );

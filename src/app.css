@@ -5,6 +5,11 @@
 @import "@design-css/styles/page.css";
 @import "@design-css/styles/tailwind.css";
 
+/* 画像の高さでスクロールバーの有無が変わっても、承認と却下のボタンの位置を変えない */
+html:has([data-keep-gutter]) {
+  scrollbar-gutter: stable;
+}
+
 /* 一覧の上の名前を押して移動したときに、移動先のカードを少しの間だけ枠で示す */
 @theme {
   --animate-arrive: arrive 1.6s ease-in;

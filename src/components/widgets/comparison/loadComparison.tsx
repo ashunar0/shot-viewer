@@ -20,13 +20,27 @@ export type ComparisonData = {
 /** 読み込んだ画像。data がなければ、読み込みに失敗している */
 export type Loaded = { item: ReportItem; data?: ComparisonData };
 
+/** 先に読み込んだ、次に表示する画像 */
+let preloaded: { item: ReportItem; data: Promise<ComparisonData> } | undefined;
+
+export function preloadComparison(item: ReportItem) {
+  if (preloaded?.item === item) return;
+  const next = { item, data: loadComparison(item) };
+  preloaded = next;
+  // 失敗したら、表示するときに読み込み直す
+  next.data.catch(() => {
+    if (preloaded === next) preloaded = undefined;
+  });
+}
+
 /** 次の画像を読み込んでいる間は、前の画像を返す */
 export function useComparison(item: ReportItem, isEnabled = true) {
   const [loaded, setLoaded] = useState<Loaded>();
   useEffect(() => {
     if (!isEnabled) return;
     let isCurrent = true;
-    loadComparison(item).then(
+    const data = preloaded?.item === item ? preloaded.data : loadComparison(item);
+    data.then(
       (data) => isCurrent && setLoaded({ item, data }),
       (error) => {
         console.error(error);

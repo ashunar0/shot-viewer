@@ -118,12 +118,12 @@ function Screens({ report }: { report: Report }) {
     const same = next.items.find(({ condition }) => condition === item?.condition);
     show(same ?? itemOf(next));
   };
+  const nextSubject = review && subject && nextUnreviewed(subjects, subject, review.decisions);
   /** 1 件の画面での操作。続けて次の未確認を表示する */
   const decideAndMove = (target: Subject, decision: Decision | "none") => {
-    if (decision === "none" || !review) return decideSubject(target, decision);
-    const next = nextUnreviewed(subjects, target, review.decisions);
-    decideSubject(target, decision, next ? undefined : "すべての差分を確認しました");
-    if (next) show(itemOf(next));
+    if (decision === "none") return decideSubject(target, decision);
+    decideSubject(target, decision, nextSubject ? undefined : "すべての差分を確認しました");
+    if (nextSubject) show(itemOf(nextSubject));
     else navigate({ view: "2up" });
   };
   return (
@@ -135,7 +135,6 @@ function Screens({ report }: { report: Report }) {
           summary={summary}
           run={report.run}
           review={review}
-          onDecide={decideSubject}
           onApproveAll={(targets) => decide(targets, "approved", `${targets.length} 件を承認しました`)}
           isVisible={!item}
           itemOf={itemOf}
@@ -156,6 +155,7 @@ function Screens({ report }: { report: Report }) {
           onBack={() => navigate({ view: "2up" })}
           review={review}
           unreviewedCount={review && subjects.filter(({ items }) => items.some(({ name }) => !review.decisions.has(name))).length}
+          nextItem={nextSubject && itemOf(nextSubject)}
           onDecide={(decision) => decideAndMove(subject, decision)}
         />
       )}
