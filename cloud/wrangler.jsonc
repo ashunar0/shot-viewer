@@ -28,7 +28,7 @@
     // id 以外は省略できる。運用の方針（GitHub に付ける状態、保存期間など）は README.md の「設定項目」を参照
     "REPOSITORIES": [{ "id": "1518185881", "mainBranch": "main" }],
     // コミットの状態を付ける GitHub App の Client ID。秘密鍵は、wrangler secret put で登録する
-    "GITHUB_APP_CLIENT_ID": "",
+    "GITHUB_APP_CLIENT_ID": "Iv23li4uCf5bYv4zZoWr",
   },
   // 古い実行と画像の削除。日本時間の 3 時
   "triggers": { "crons": ["0 18 * * *"] },
