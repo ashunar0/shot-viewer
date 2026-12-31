@@ -66,7 +66,7 @@ pnpm dev                        # 別のターミナルで実行する。画面�
 pnpm test
 ```
 
-比較結果を Cloudflare に送り、URL で共有する仕組みを試作している。手元での起動方法は [cloud/README.md](cloud/README.md)、設計は [docs/cloud-design.md](docs/cloud-design.md) を参照。
+GitHub Actions で撮影した画像を前回と比べ、結果を URL で共有する仕組み（Cloudflare Workers）も用意している。設定の手順は [cloud/README.md](cloud/README.md)、設計は [docs/cloud-design.md](docs/cloud-design.md) を参照。
 
 | 変更する内容 | ファイル |
 |---|---|
