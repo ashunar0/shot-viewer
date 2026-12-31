@@ -4,7 +4,7 @@ GitHub Actions で撮影した画像を前回と比べ、結果を URL で表示
 
 - 画面は、Cloudflare Access でログインした人だけが開ける
 - 送信は、設定で許可した GitHub のリポジトリの Actions だけができる
-- 差分の承認は未対応。差分があっても、コミットの状態は成功になる
+- 差分は、画面で承認または却下する。差分のある PR は、承認するまでコミットの状態を成功にしない（設定で変更できる）
 
 ## デプロイ
 
@@ -43,13 +43,11 @@ Zero Trust の **Access controls > Applications** で設定する。
 
 `cloud/wrangler.jsonc` を変更する。いずれも秘密の値ではないので、コミットしてよい。
 
-| 項目                            | 値                                                                 |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `routes`                        | `[{ "pattern": "vrt.example.com", "custom_domain": true }]` を追加 |
-| `d1_databases` の `database_id` | `d1 create` で表示された ID                                        |
-| `vars.ACCESS_TEAM_DOMAIN`       | チームのドメイン。`https://` から書く                              |
-| `vars.ACCESS_AUD`               | AUD                                                                |
-| `vars.REPOSITORIES`             | `[{ "id": "<リポジトリの ID>", "mainBranch": "main" }]`            |
+| 項目                            | 値                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `routes`                        | `[{ "pattern": "vrt.example.com", "custom_domain": true }]`                              |
+| `d1_databases` の `database_id` | `d1 create` で表示された ID                                                              |
+| `vars`                          | 「設定項目」を参照。`APP_URL`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`REPOSITORIES` が必須 |
 
 リポジトリの ID は、`gh api repos/<owner>/<repo> --jq .id` で確認できる。
 
@@ -65,6 +63,78 @@ pnpm run deploy
 - シークレットウィンドウで `https://vrt.example.com/` を開くと、Access のログイン画面が表示され、ログインすると「実行の一覧」が表示される
 - `curl -i -X POST https://vrt.example.com/api/runs` が、ログイン画面へのリダイレクトではなく、401 を返す
 
+## 設定項目
+
+`cloud/wrangler.jsonc` の `vars` で設定する。変更したら、`pnpm run deploy` でデプロイする。起動時にすべての項目を確認し、誤りがあれば、項目と理由をエラーに表示して起動しない。`pnpm check` でも確認できる。
+
+| 項目                     | 標準の値 | 内容                                                                               |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------- |
+| `APP_URL`                | 必須     | ブラウザで画面を開くときの URL。違う URL では、画面から承認できない                |
+| `ACCESS_TEAM_DOMAIN`     | 必須     | Access のチームのドメイン。`https://` から書く                                     |
+| `ACCESS_AUD`             | 必須     | Access のアプリケーションの AUD                                                    |
+| `REPOSITORIES`           | 必須     | 送信を許可するリポジトリ。項目は次の表                                             |
+| `GITHUB_APP_CLIENT_ID`   | なし     | GitHub App の Client ID。省略すると、コミットの状態を付けない                      |
+| `GITHUB_APP_PRIVATE_KEY` | なし     | GitHub App の秘密鍵。`wrangler.jsonc` には書かず、`wrangler secret put` で登録する |
+
+`REPOSITORIES` の項目。リポジトリごとに指定し、`id` 以外は省略できる。
+
+| 項目                              | 標準の値        | 選べる値                              | 内容                                                       |
+| --------------------------------- | --------------- | ------------------------------------- | ---------------------------------------------------------- |
+| `id`                              | 必須            | 数字の文字列                          | リポジトリの ID                                            |
+| `mainBranch`                      | `"main"`        | ブランチの名前                        | 比較元にするブランチ                                       |
+| `statusName`                      | `"shot-viewer"` | 100 文字まで                          | コミットの状態の名前                                       |
+| `statuses.pullRequest.unreviewed` | `"failure"`     | `"failure"`、`"pending"`、`"success"` | PR に未確認の差分があるときの状態                          |
+| `statuses.pullRequest.rejected`   | `"failure"`     | 同上                                  | PR に未確認の差分がなく、却下した差分があるときの状態      |
+| `statuses.main.unreviewed`        | `"success"`     | 同上                                  | main に未確認の差分があるときの状態                        |
+| `statuses.main.rejected`          | `"success"`     | 同上                                  | main に未確認の差分がなく、却下した差分があるときの状態    |
+| `inheritApprovals`                | `true`          | `true`、`false`                       | PR の承認を、その PR を取り込んだ main の実行に引き継ぐ    |
+| `retentionDays.main`              | `90`            | 1〜3650                               | main の実行を保存する日数。最新の 1 件は、過ぎても残す     |
+| `retentionDays.others`            | `30`            | 1〜3650                               | PR と、main 以外のブランチの実行を保存する日数             |
+| `approvers`                       | 全員            | メールアドレスの配列                  | 承認できる人。省略すると、画面を開ける人は全員が承認できる |
+
+例: 確認待ちを `pending` にし、承認できる人を限定する。
+
+```jsonc
+"REPOSITORIES": [
+  {
+    "id": "123456789",
+    "statuses": { "pullRequest": { "unreviewed": "pending" } },
+    "approvers": ["a@example.com"],
+  },
+],
+```
+
+- 差分がない場合と、すべて承認した場合の状態は、常に `success` になる
+- CI から送られた値で、これらの方針は変えられない。PR でワークフローを書き換えても、成功にはできない
+- `statuses` と `statusName` の変更は、次の実行か、画面での次の操作から反映する。過去の実行の状態は変えない
+- `approvers` は、公開リポジトリではメールアドレスも公開される。公開したくない場合は、Access のポリシーで、画面を開ける人を限定する
+- 比較の基準（しきい値）は、`shot-viewer ci` の `--matching-threshold` と `--threshold-pixel` で指定する
+
+## GitHub App の設定
+
+コミットの状態は、Worker が GitHub App として付ける。設定しなくても、撮影結果の表示と承認はできる。
+
+1. GitHub の **Settings > Developer settings > GitHub Apps** で App を作成する
+   - **Webhook** の Active を外す
+   - **Repository permissions** は、Commit statuses を Read and write、Pull requests を Read-only にする。ほかは付けない
+   - **Where can this GitHub App be installed?** は、Only on this account を選択する
+2. App を、撮影するリポジトリだけにインストールする
+3. **Private keys** で鍵を生成し、形式を変換して登録する。登録すると、すぐに Worker に反映される。登録したら、ダウンロードしたファイルを削除する
+
+   ```sh
+   openssl pkcs8 -topk8 -nocrypt -in <ダウンロードした鍵>.pem | pnpm wrangler secret put GITHUB_APP_PRIVATE_KEY
+   ```
+
+4. App の Client ID を `GITHUB_APP_CLIENT_ID` に指定し、デプロイする
+
+### マージの制限
+
+コミットの状態が `failure` でも、マージはできる。承認するまでマージできないようにする場合は、Worker ではなく GitHub で設定する。
+
+リポジトリの **Settings > Rules > Rulesets** で main を対象にした ruleset を作成し、**Require status checks to pass** に `shot-viewer`（`statusName` を変更した場合は、その名前）を追加する。送信元には、作成した GitHub App を指定する。指定しないと、ワークフローから付けた同じ名前の状態でもマージできる。制限をやめる場合は、ruleset を無効にする。
+
+main に直接 push している場合は、push も拒否されることがある。先に確認用のリポジトリで確認する。
+
 ## GitHub Actions の設定
 
 撮影するリポジトリに `shot-viewer` と `reg-cli` を追加し、ワークフローを作成する。
@@ -79,7 +149,6 @@ on:
 permissions:
   contents: read
   id-token: write # 送信の認証
-  statuses: write # コミットの状態の表示
 
 jobs:
   vrt:
@@ -100,8 +169,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm shoot # 画像を shots/ に保存するコマンド
       - run: pnpm exec shot-viewer ci shots --server https://vrt.example.com --matching-threshold 0.05 --threshold-pixel 10
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
 ```
 
 最初の 1 回は比較元がないので、すべて「追加」として登録される。PR より先に、main で 1 回実行しておく。
@@ -110,12 +177,7 @@ jobs:
 
 ## 古い結果の削除
 
-毎日 3 時（日本時間）に、次の実行と、使われなくなった画像を削除する。
-
-- PR と、main 以外のブランチの実行: 30 日
-- main の実行: 90 日。最新の 1 件は残す
-
-期間は `src/domains/run/rules.ts` の `retentionMs` で変更できる。
+毎日 3 時（日本時間）に、保存期間（`retentionDays`）が過ぎた実行と、その承認の記録、使われなくなった画像を削除する。main の最新の実行は残す。
 
 ## 手元での起動
 
@@ -128,11 +190,13 @@ pnpm --dir cloud db:migrate      # 手元の D1 に表を作る
 pnpm --dir cloud dev             # http://localhost:8787
 ```
 
-別のターミナルで、比較結果を送る。`pnpm dev` で起動したサーバーは、ログインと送信の認証を省く。
+別のターミナルで、比較結果を送る。`pnpm dev` で起動したサーバーは、ログインと送信の認証を省き、GitHub には何も送らない。
 
 ```sh
 node cli.mjs upload path/to/reg.json --server http://localhost:8787
 ```
+
+画面をビルドし直したら、`pnpm dev` も起動し直す。
 
 R2 と D1 のデータは `cloud/.wrangler/` に保存される。最初からやり直すときは、このフォルダを削除する。
 
