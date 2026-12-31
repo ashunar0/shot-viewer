@@ -1,9 +1,11 @@
 import { env } from "cloudflare:workers";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import type { z } from "zod";
 import { makeSessionUser } from "#/auth";
+import { repositoriesSchema, type repositorySchema } from "#/domains/run/rules";
 import { buildApp, makeDeps } from "#/main";
 
-const ORIGIN = "https://vrt.example.com";
+export const ORIGIN = "https://vrt.example.com";
 const TEAM_DOMAIN = "https://team.cloudflareaccess.com";
 const AUDIENCE = "access-aud";
 export const REPOSITORY_ID = "1001";
@@ -52,28 +54,62 @@ export const accessToken = (
   claims: JWTPayload = { email: "a@example.com" },
 ) => sign({ sub: "user", ...claims }, { issuer: TEAM_DOMAIN, audience: AUDIENCE, ...signing });
 
-export const appWith = (access = { teamDomain: TEAM_DOMAIN, audience: AUDIENCE }, now?: Date) =>
+type Deps = ReturnType<typeof makeDeps>;
+/** 送信を許可したリポジトリ。方針は、渡した項目だけを変える */
+export const repositoriesWith = (policy: Omit<z.input<typeof repositorySchema>, "id"> = {}) =>
+  repositoriesSchema.parse([REPOSITORY_ID, OTHER_REPOSITORY_ID].map((id) => ({ id, ...policy })));
+
+export const appWith = (
+  access = { teamDomain: TEAM_DOMAIN, audience: AUDIENCE },
+  now?: Date,
+  deps: Partial<Deps> = {},
+) =>
   buildApp(
     (environment) => ({
       ...makeDeps(environment),
       sessionUser: makeSessionUser({ ...access, keys, isLocal: false }),
       githubKeys: keys,
-      repositories: [REPOSITORY_ID, OTHER_REPOSITORY_ID].map((id) => ({ id, mainBranch: "main" })),
+      repositories: repositoriesWith(),
+      ...deps,
     }),
     now && (() => now),
   );
 
-export const request = (path: string, init: RequestInit = {}, now?: Date) =>
-  appWith(undefined, now).request(`${ORIGIN}${path}`, init, env);
+export const request = (path: string, init: RequestInit = {}, now?: Date, deps?: Partial<Deps>) =>
+  appWith(undefined, now, deps).request(`${ORIGIN}${path}`, init, { ...env, APP_URL: ORIGIN });
 
 /** ログインした人として、画面を開く */
-export const open = async (path: string) =>
-  request(path, { headers: { "Cf-Access-Jwt-Assertion": await accessToken() } });
+export const open = async (path: string, deps?: Partial<Deps>) =>
+  request(path, { headers: { "Cf-Access-Jwt-Assertion": await accessToken() } }, undefined, deps);
 
-type Sender = { claims?: JWTPayload; now?: Date };
+type Operator = { email?: string; now?: Date; deps?: Partial<Deps>; headers?: HeadersInit };
+
+/** ログインした人として、画面から操作する */
+export const operate = async (
+  method: "PUT" | "POST",
+  path: string,
+  body: unknown,
+  { email = "a@example.com", now, deps, headers }: Operator = {},
+) =>
+  request(
+    path,
+    {
+      method,
+      headers: headers ?? {
+        "Cf-Access-Jwt-Assertion": await accessToken({}, { email }),
+        Origin: ORIGIN,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
+    now,
+    deps,
+  );
+
+type Sender = { claims?: JWTPayload; now?: Date; deps?: Partial<Deps> };
 
 /** CI として、送信用の API を呼び出す */
-export const send = async (path: string, body: unknown = {}, { claims, now }: Sender = {}) =>
+export const send = async (path: string, body: unknown = {}, { claims, now, deps }: Sender = {}) =>
   request(
     path,
     {
@@ -85,6 +121,7 @@ export const send = async (path: string, body: unknown = {}, { claims, now }: Se
       body: JSON.stringify(body),
     },
     now,
+    deps,
   );
 
 export const hashOf = async (content: string) => {

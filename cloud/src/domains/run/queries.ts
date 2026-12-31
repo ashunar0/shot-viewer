@@ -12,10 +12,16 @@ import {
   or,
   sql,
   type AnyColumn,
+  type SQL,
 } from "drizzle-orm";
 import type { Db } from "#/db/index";
-import { runImagesTable, runsTable } from "#/db/schema";
-import { retentionMs, type PreviousInput, type Side } from "./rules";
+import { decisionsTable, runImagesTable, runsTable } from "#/db/schema";
+import type { ReviewState } from "../../../../src/domains/report/rules";
+import { toScope, type DecisionInput, type Expiry, type PreviousInput, type Side } from "./rules";
+
+// D1 の 1 回のクエリに渡せる値は 100 個までなので、JSON にまとめて渡す
+export const isIn = (column: AnyColumn, values: string[]) =>
+  sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(values)}))`;
 
 const LIST_LIMIT = 50;
 
@@ -116,9 +122,110 @@ export const listAfterHashes = (db: Db, runId: string, images: PreviousInput["im
     WHERE ${runImagesTable.kind} <> 'passed' AND ${runImagesTable.afterHash} IS NOT NULL
   `);
 
+// 部分索引を使うには、値を引数で渡さず、索引の定義と同じ式を書く
+const isDiff = sql`${runImagesTable.kind} <> 'passed'`;
+
+/** 実行の画像と、その承認の記録を対応させる条件 */
+const matchesDecision = and(
+  eq(decisionsTable.repositoryId, runsTable.repositoryId),
+  eq(decisionsTable.scope, scopeOf),
+  eq(decisionsTable.name, runImagesTable.name),
+  eq(decisionsTable.beforeHash, sql`coalesce(${runImagesTable.beforeHash}, '')`),
+  eq(decisionsTable.afterHash, sql`coalesce(${runImagesTable.afterHash}, '')`),
+  ne(decisionsTable.decision, "none"),
+);
+
+/** 実行の画像のうち、承認または却下されたもの。names を渡すと、その画像だけ */
+const listDecisions = (db: Db, runId: string, names?: string[]) =>
+  db
+    .select({
+      name: decisionsTable.name,
+      decision: decisionsTable.decision,
+      by: decisionsTable.decidedBy,
+      at: decisionsTable.decidedAt,
+      pullRequest: decisionsTable.fromPullRequest,
+    })
+    .from(runImagesTable)
+    .innerJoin(runsTable, eq(runsTable.id, runImagesTable.runId))
+    .innerJoin(decisionsTable, matchesDecision)
+    .where(and(eq(runImagesTable.runId, runId), isDiff, names && isIn(runImagesTable.name, names)))
+    .orderBy(runImagesTable.position);
+
+/** 承認の状態と、同じ範囲のより新しい実行。names を渡すと、その画像の状態だけを返す */
+export const findReview = async (db: Db, run: typeof runsTable.$inferSelect, names?: string[]) => {
+  const [decisions, latest] = await Promise.all([
+    listDecisions(db, run.id, names),
+    findLatestRun(db, run.repositoryId, toScope(run)),
+  ]);
+  const isNewer = latest && latest.createdAt > run.createdAt;
+  return { decisions, newerRunId: isNewer ? latest.id : null };
+};
+
+/** 実行ごとの、未確認・却下・承認済みの画像の数。差分のない実行は含まない */
+export const countReviews = async (db: Db, runIds: string[]) => {
+  const count = (condition: SQL) => sql<number>`count(*) FILTER (WHERE ${condition})`;
+  const rows = await db
+    .select({
+      runId: runImagesTable.runId,
+      unreviewed: count(isNull(decisionsTable.decision)),
+      rejected: count(eq(decisionsTable.decision, "rejected")),
+      approved: count(eq(decisionsTable.decision, "approved")),
+    })
+    .from(runImagesTable)
+    .innerJoin(runsTable, eq(runsTable.id, runImagesTable.runId))
+    .leftJoin(decisionsTable, matchesDecision)
+    .where(and(isIn(runImagesTable.runId, runIds), isDiff))
+    .groupBy(runImagesTable.runId);
+  return new Map<string, Record<ReviewState, number>>(
+    rows.map(({ runId, ...counts }) => [runId, counts]),
+  );
+};
+
+/** 名前のうち、実行の差分のある画像に含まれる数 */
+export const countDiffImages = async (db: Db, runId: string, names: DecisionInput["names"]) => {
+  const row = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(runImagesTable)
+    .where(and(eq(runImagesTable.runId, runId), isDiff, isIn(runImagesTable.name, names)))
+    .get();
+  return row?.count ?? 0;
+};
+
+/** 同じ範囲で最後に承認または却下した、名前と変更前が同じ画像の、変更後のハッシュ */
+export const listDecidedHashes = (
+  db: Db,
+  repositoryId: string,
+  scope: string,
+  images: PreviousInput["images"],
+) =>
+  db.all<{ name: string; hash: string }>(sql`
+    SELECT name, hash FROM (
+      SELECT ${decisionsTable.name} AS name, ${decisionsTable.afterHash} AS hash,
+        row_number() OVER (
+          PARTITION BY ${decisionsTable.name} ORDER BY ${decisionsTable.decidedAt} DESC
+        ) AS rank
+      FROM json_each(${JSON.stringify(images)}) AS input
+      JOIN ${decisionsTable} ON ${decisionsTable.repositoryId} = ${repositoryId}
+        AND ${decisionsTable.scope} = ${scope}
+        AND ${decisionsTable.name} = input.value ->> 'name'
+        AND ${decisionsTable.beforeHash} = coalesce(input.value ->> 'before', '')
+      WHERE ${decisionsTable.decision} <> 'none' AND ${decisionsTable.afterHash} <> ''
+    ) WHERE rank = 1
+  `);
+
+/** 実行がすべて削除された範囲の、承認の記録の条件 */
+export const isOrphanedDecision = (db: Db) =>
+  sql`(${decisionsTable.repositoryId}, ${decisionsTable.scope}) NOT IN ${db
+    .select({ repositoryId: runsTable.repositoryId, scope: scopeOf })
+    .from(runsTable)}`;
+
 /** 保存期間が過ぎた実行の条件。main の最新は、次の比較元になるので含めない */
-const isExpired = (db: Db, now: Date) => {
-  const before = (ms: number) => new Date(now.getTime() - ms);
+const isExpired = (db: Db, { unfinished, byRepository, fallback }: Expiry) => {
+  /** 列のリポジトリの、削除する日時 */
+  const expiresBefore = (kind: "main" | "others") => sql`coalesce(
+    ${JSON.stringify(byRepository)} ->> ('$."' || ${runsTable.repositoryId} || ${`".${kind}`}),
+    ${fallback[kind]}
+  )`;
   const newer = aliasedTable(runsTable, "newer");
   const hasNewerMain = exists(
     db
@@ -134,11 +241,11 @@ const isExpired = (db: Db, now: Date) => {
       ),
   );
   return or(
-    and(isNull(runsTable.finishedAt), lt(runsTable.createdAt, before(retentionMs.unfinished))),
-    and(eq(runsTable.isMain, false), lt(runsTable.createdAt, before(retentionMs.others))),
+    and(isNull(runsTable.finishedAt), lt(runsTable.createdAt, unfinished)),
+    and(eq(runsTable.isMain, false), sql`${runsTable.createdAt} < ${expiresBefore("others")}`),
     and(
       eq(runsTable.isMain, true),
-      lt(runsTable.createdAt, before(retentionMs.main)),
+      sql`${runsTable.createdAt} < ${expiresBefore("main")}`,
       hasNewerMain,
     ),
   );
@@ -147,11 +254,11 @@ const isExpired = (db: Db, now: Date) => {
 const EXPIRED_LIMIT = 50;
 
 /** 1 回に削除する実行の ID。残りは次の日に削除する */
-export const expiredRunIds = (db: Db, now: Date) =>
+export const expiredRunIds = (db: Db, expiry: Expiry) =>
   db
     .select({ id: runsTable.id })
     .from(runsTable)
-    .where(isExpired(db, now))
+    .where(isExpired(db, expiry))
     .orderBy(runsTable.createdAt, runsTable.id)
     .limit(EXPIRED_LIMIT);
 

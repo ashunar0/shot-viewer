@@ -1,14 +1,18 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { cron } from "#/crons/cleanUp";
+import { repositoriesSchema } from "#/domains/run/rules";
 import { makeDeps } from "#/main";
 import {
   commitOf,
   hashOf,
   open,
+  operate,
   OTHER_REPOSITORY_ID,
   pullRequestClaims,
   pushClaims,
+  REPOSITORY_ID,
+  repositoriesWith,
   send,
   sendImage,
   uploadRun,
@@ -16,7 +20,8 @@ import {
 
 const NOW = new Date("2027-06-01T00:00:00Z");
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
-const cleanUp = () => cron.run({ deps: makeDeps(env), now: NOW });
+const cleanUp = (repositories = repositoriesWith()) =>
+  cron.run({ deps: { ...makeDeps(env), repositories }, now: NOW });
 
 const exists = async (id: string) => (await open(`/runs/${id}/report.json`)).status === 200;
 const filesOf = async (content: string) =>
@@ -104,4 +109,47 @@ it("ファイルを消している間に同じ画像が送られても、新し�
   expect(id).not.toBe("");
   expect(await (await open(`/runs/${id}/image/after/a.png`)).text()).toBe("重なり");
   expect(await filesOf("重なり")).toBe(1);
+});
+
+it("保存期間を、リポジトリごとの設定で変更できる", async () => {
+  const pr = (days: number, id?: string) => ({
+    claims: { ...pullRequestClaims(2), repository_id: id ?? REPOSITORY_ID },
+    now: daysAgo(days),
+  });
+  const [shortened, other] = [
+    await uploadRun({}, pr(8)),
+    await uploadRun({}, pr(8, OTHER_REPOSITORY_ID)),
+  ];
+  const extended = await uploadRun({}, pr(40, OTHER_REPOSITORY_ID));
+  const main = await uploadRun({}, { claims: pushClaims(commitOf("9")), now: daysAgo(20) });
+  await uploadRun({}, { claims: pushClaims(commitOf("a")), now: daysAgo(1) });
+
+  await cleanUp(
+    repositoriesSchema.parse([
+      { id: REPOSITORY_ID, retentionDays: { main: 14, others: 7 } },
+      { id: OTHER_REPOSITORY_ID, retentionDays: { others: 60 } },
+    ]),
+  );
+
+  expect(await Promise.all([shortened, main].map(exists))).toEqual([false, false]);
+  expect(await Promise.all([other, extended].map(exists))).toEqual([true, true]);
+});
+
+it("承認の記録は、同じ PR の実行がすべて削除されたときに削除する", async () => {
+  const pr = (number: number, days: number) => ({
+    claims: pullRequestClaims(number),
+    now: daysAgo(days),
+  });
+  const approve = (id: string) =>
+    operate("PUT", `/runs/${id}/decisions`, { names: ["a.png"], decision: "approved" });
+  await approve(await uploadRun({ "a.png": "a" }, pr(31, 40)));
+  await uploadRun({ "a.png": "a" }, pr(31, 5));
+  await approve(await uploadRun({ "a.png": "a" }, pr(32, 40)));
+
+  await cleanUp();
+
+  const { results } = await env.DB.prepare(
+    "SELECT scope FROM decisions WHERE scope IN ('pr/31', 'pr/32')",
+  ).all();
+  expect(results).toEqual([{ scope: "pr/31" }]);
 });

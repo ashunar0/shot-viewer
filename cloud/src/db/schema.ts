@@ -1,5 +1,6 @@
+import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { imageKinds } from "#/domains/run/rules";
+import { decisions, imageKinds } from "#/domains/run/rules";
 
 // image
 
@@ -34,6 +35,8 @@ export const runsTable = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     /** 画像をすべて受け取った日時。null の間は、画面に表示しない */
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    /** 最後に GitHub に反映した状態。値の意味は rules.ts の statusKeyOf を参照 */
+    githubStatus: text("github_status"),
   },
   (table) => [index("runs_created_at").on(table.createdAt)],
 );
@@ -52,5 +55,36 @@ export const runImagesTable = sqliteTable(
     /** reg-cli の結果での順番 */
     position: integer("position").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.runId, table.name] })],
+  (table) => [
+    primaryKey({ columns: [table.runId, table.name] }),
+    // 一覧で実行ごとの承認の状態を調べるときに、差分のない画像まで読まない
+    index("run_images_diffs")
+      .on(table.runId)
+      .where(sql`${table.kind} <> 'passed'`),
+  ],
+);
+
+/** 画像ごとの、最後の承認・却下・取り消し */
+export const decisionsTable = sqliteTable(
+  "decisions",
+  {
+    repositoryId: text("repository_id").notNull(),
+    /** 引き継ぐ範囲。rules.ts の toScope の値 */
+    scope: text("scope").notNull(),
+    name: text("name").notNull(),
+    // 画像がなければ空の文字列。NULL は、主キーで同じ値とみなされない
+    beforeHash: text("before_hash").notNull(),
+    afterHash: text("after_hash").notNull(),
+    decision: text("decision", { enum: decisions }).notNull(),
+    /** 操作した人のメールアドレス */
+    decidedBy: text("decided_by").notNull(),
+    decidedAt: integer("decided_at", { mode: "timestamp_ms" }).notNull(),
+    /** 承認を引き継いだ PR の番号 */
+    fromPullRequest: integer("from_pull_request"),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.repositoryId, table.scope, table.name, table.beforeHash, table.afterHash],
+    }),
+  ],
 );

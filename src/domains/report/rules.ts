@@ -10,7 +10,42 @@ export type Report = Record<Kind, string[]> & {
   passedCount: number;
   /** どの実行の結果か。cloud/ だけが返す */
   run?: RunSource;
+  /** 承認の状態。cloud/ だけが返す */
+  review?: Review;
 };
+
+export type Decision = "approved" | "rejected";
+
+/** 画像 1 枚の承認または却下 */
+export type DecisionRecord = {
+  /** 画像のファイル名 */
+  name: string;
+  decision: Decision;
+  /** 操作した人のメールアドレス */
+  by: string;
+  /** ISO 8601 */
+  at: string;
+  /** 承認を引き継いだ PR の番号。この実行の画面で操作した場合は null */
+  pullRequest: number | null;
+};
+
+export type Review = {
+  /** 含まれていない画像は未確認 */
+  decisions: DecisionRecord[];
+  /** ログインしている人が承認できるか */
+  canApprove: boolean;
+  /** 同じ PR の、より新しい実行 */
+  newerRunId: string | null;
+};
+
+export type ReviewState = "unreviewed" | Decision;
+
+/** 未確認が 1 件でもあれば未確認、なければ、却下が 1 件でもあれば却下。差分がなければ undefined */
+export function reviewStateOf({ unreviewed, rejected, approved }: Record<ReviewState, number>): ReviewState | undefined {
+  if (unreviewed) return "unreviewed";
+  if (rejected) return "rejected";
+  return approved ? "approved" : undefined;
+}
 
 /** 比較したリポジトリとコミット */
 export type RunSource = {
@@ -23,7 +58,13 @@ export type RunSource = {
 };
 
 /** 実行の一覧の 1 行 */
-export type RunSummary = RunSource & { id: string; diffCount: number; imageCount: number };
+export type RunSummary = RunSource & {
+  id: string;
+  diffCount: number;
+  imageCount: number;
+  /** 差分がなければ null */
+  review: ReviewState | null;
+};
 
 /** 差分のある 1 枚の画像 */
 export type ReportItem = {

@@ -1,17 +1,55 @@
 import type { Failure } from "hono-kit";
 import { z } from "zod";
-import type { Report, RunSource, RunSummary } from "../../../../src/domains/report/rules";
+import type {
+  DecisionRecord,
+  Report,
+  Review,
+  RunSource,
+  RunSummary,
+} from "../../../../src/domains/report/rules";
 import { hashSchema } from "#/domains/image/rules";
 
-/** 送信を許可するリポジトリ */
-export const repositoriesSchema = z.array(
-  z.object({
-    /** GitHub のリポジトリの ID。名前は、削除されたあとに他人が取得できるので使わない */
-    id: z.string().regex(/^\d+$/),
-    mainBranch: z.string().min(1).default("main"),
-  }),
-);
-type Repositories = z.infer<typeof repositoriesSchema>;
+const retentionDaysSchema = z.int().min(1).max(3650);
+
+/** 送信を許可するリポジトリと、その運用の方針。id 以外は省略できる */
+export const repositorySchema = z.strictObject({
+  /** GitHub のリポジトリの ID。名前は、削除されたあとに他人が取得できるので使わない */
+  id: z.string().regex(/^\d+$/, "リポジトリの ID を数字の文字列で指定してください"),
+  mainBranch: z.string().min(1).default("main"),
+  /** 実行を保存する日数。main の最新の実行は、期間が過ぎても残す */
+  retentionDays: z
+    .strictObject({
+      main: retentionDaysSchema.default(90),
+      others: retentionDaysSchema.default(30),
+    })
+    .prefault({}),
+  /** 承認できる人のメールアドレス。省略すると、画面を開ける人は全員が承認できる */
+  approvers: z
+    .array(z.email("メールアドレスを指定してください").toLowerCase())
+    .min(1, "1 人以上を指定するか、項目を削除してください（削除すると、全員が承認できます）")
+    .optional(),
+});
+export type Repository = z.infer<typeof repositorySchema>;
+
+export const repositoriesSchema = z.array(repositorySchema).check((context) => {
+  const ids = context.value.map(({ id }) => id);
+  ids.forEach((id, index) => {
+    if (ids.indexOf(id) === index) return;
+    context.issues.push({
+      code: "custom",
+      input: id,
+      path: [index, "id"],
+      message: `同じ ID が重複しています: ${id}`,
+    });
+  });
+});
+
+/** 設定から削除したリポジトリと、手元の開発では、標準の方針を使う */
+export const settingsOf = (repositories: Repository[], id: string) =>
+  repositories.find((repository) => repository.id === id) ?? repositorySchema.parse({ id });
+
+export const canApprove = ({ approvers }: Pick<Repository, "approvers">, email: string) =>
+  !approvers || approvers.includes(email.toLowerCase());
 
 const claimsBase = { repository: z.string(), repository_id: z.string(), sha: z.string() };
 /**
@@ -46,7 +84,7 @@ export type Source = {
 /** 許可していないリポジトリやイベントなら undefined。手元の開発では、すべてのリポジトリを許可する */
 export const toSource = (
   claims: unknown,
-  repositories: Repositories | "any",
+  repositories: Pick<Repository, "id" | "mainBranch">[] | "any",
 ): Source | undefined => {
   const parsed = claimsSchema.safeParse(claims);
   if (!parsed.success) return;
@@ -136,11 +174,27 @@ export const runSourceSchema = z.object({
   createdAt: z.string(),
 }) satisfies z.ZodType<RunSource>;
 
+/** 画像 1 枚の承認または却下 */
+const decisionRecordSchema = z.object({
+  name: z.string(),
+  decision: z.enum(["approved", "rejected"]),
+  by: z.string(),
+  at: z.string(),
+  pullRequest: z.number().nullable(),
+}) satisfies z.ZodType<DecisionRecord>;
+
+export const reviewSchema = z.object({
+  decisions: z.array(decisionRecordSchema),
+  canApprove: z.boolean(),
+  newerRunId: z.string().nullable(),
+}) satisfies z.ZodType<Review>;
+
 /** 一覧の 1 行 */
 export const runSummarySchema = runSourceSchema.extend({
   id: z.string(),
   diffCount: z.number(),
   imageCount: z.number(),
+  review: z.enum(["unreviewed", "rejected", "approved"]).nullable(),
 }) satisfies z.ZodType<RunSummary>;
 
 export const toRunSource = (
@@ -161,6 +215,7 @@ export const reportSchema = z.object({
   passed: z.array(z.string()),
   passedCount: z.number(),
   run: runSourceSchema,
+  review: reviewSchema,
 }) satisfies z.ZodType<Report>;
 
 export const toReport = (images: { name: string; kind: RunImage["kind"] }[]) => {
@@ -177,10 +232,65 @@ export const toReport = (images: { name: string; kind: RunImage["kind"] }[]) => 
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** 実行を保存する期間 */
-export const retentionMs = { main: 90 * DAY_MS, others: 30 * DAY_MS, unfinished: DAY_MS };
+/** 送信の途中で止まった実行を残す期間 */
+const UNFINISHED_MS = DAY_MS;
+
+/** この日時より前に作られた実行を削除する。リポジトリごとの日時と、設定にないリポジトリの日時 */
+export const expiryOf = (repositories: Repository[], now: Date) => {
+  const before = ({ retentionDays: { main, others } }: Repository) => ({
+    main: now.getTime() - main * DAY_MS,
+    others: now.getTime() - others * DAY_MS,
+  });
+  return {
+    unfinished: new Date(now.getTime() - UNFINISHED_MS),
+    byRepository: Object.fromEntries(
+      repositories.map((repository) => [repository.id, before(repository)]),
+    ),
+    fallback: before(repositorySchema.parse({ id: "0" })),
+  };
+};
+export type Expiry = ReturnType<typeof expiryOf>;
 
 export const ImagesMissing = {
   code: "RUN_IMAGES_MISSING",
   message: "まだ受け取っていない画像があります",
 } as const satisfies Failure;
+
+// 承認
+
+export const decisions = ["approved", "rejected", "none"] as const;
+
+/** none は取り消し。対象は名前で受け取り、ハッシュは実行の記録から取得する */
+export const decisionInputSchema = z.object({
+  names: z.array(name).min(1).max(5000),
+  decision: z.enum(decisions),
+});
+export type DecisionInput = z.infer<typeof decisionInputSchema>;
+
+export const NotApprover = {
+  code: "RUN_NOT_APPROVER",
+  message: "承認する権限がありません",
+} as const satisfies Failure;
+
+export const ImageNotFound = {
+  code: "RUN_IMAGE_NOT_FOUND",
+  message: "差分のない画像、またはこの実行にない画像が含まれています",
+} as const satisfies Failure;
+
+type DecisionRow = Omit<DecisionRecord, "decision" | "at"> & {
+  decision: (typeof decisions)[number];
+  at: Date;
+};
+type Viewer = { repositories: Repository[]; run: { repositoryId: string }; email: string };
+
+/** 画面が読む、承認の状態 */
+export const toReview = (
+  { decisions: rows, newerRunId }: { decisions: DecisionRow[]; newerRunId: string | null },
+  { repositories, run, email }: Viewer,
+): Review => ({
+  decisions: rows.flatMap(({ decision, at, ...row }) =>
+    decision === "none" ? [] : [{ ...row, decision, at: at.toISOString() }],
+  ),
+  canApprove: canApprove(settingsOf(repositories, run.repositoryId), email),
+  newerRunId,
+});

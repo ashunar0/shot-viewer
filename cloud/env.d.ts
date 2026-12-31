@@ -11,6 +11,7 @@ declare global {
     ASSETS: Fetcher;
     ACCESS_TEAM_DOMAIN: string;
     ACCESS_AUD: string;
+    APP_URL: string;
     /** 形は src/domains/run/rules.ts の repositoriesSchema で確認する */
     REPOSITORIES: unknown;
   }

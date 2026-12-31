@@ -17,6 +17,8 @@
   // 環境変数と違い、ビルドするときに決まるので、デプロイしたあとの設定では変更できない
   "define": { "IS_LOCAL": "false" },
   "vars": {
+    // ブラウザで画面を開くときの URL
+    "APP_URL": "https://vrt.ashunar0.dev",
     // Cloudflare Access のチームのドメイン（例: https://example.cloudflareaccess.com）と、アプリケーションの AUD。
     // どちらかが空なら、画面を表示しない
     "ACCESS_TEAM_DOMAIN": "https://hidden-field-644c.cloudflareaccess.com",

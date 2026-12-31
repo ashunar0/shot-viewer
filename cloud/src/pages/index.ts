@@ -1,6 +1,7 @@
 import { createHandler, requireAuth } from "hono-kit";
+import { servePage } from "#/lib/page";
 
 /** 実行の一覧の画面 */
 export const GET = createHandler({ auth: requireAuth }, (c) =>
-  c.var.deps.assets.fetch(new URL("/runs.html", c.req.url)),
+  servePage(c.var.deps.assets, "/runs.html", c.req.url),
 );

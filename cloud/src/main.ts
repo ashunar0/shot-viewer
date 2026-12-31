@@ -2,9 +2,12 @@ import { env as workerEnv } from "cloudflare:workers";
 import { createApp } from "hono-kit";
 import { createWorker } from "hono-kit/worker";
 import { accessKeysOf, githubKeys, makeSessionUser } from "./auth";
+import { parseSettings } from "./config";
 import { wireDb } from "./db/index";
-import { repositoriesSchema } from "./domains/run/rules";
 import { crons, registerRoutes } from "./routes.gen";
+
+// 設定の誤りに、起動したときに気づけるようにする
+const { repositories } = parseSettings(workerEnv);
 
 // リクエストごとに作ると、公開鍵を毎回取得することになる
 const accessKeys = accessKeysOf(workerEnv.ACCESS_TEAM_DOMAIN);
@@ -22,7 +25,7 @@ export const makeDeps = (env: Env) => ({
     isLocal: IS_LOCAL,
   }),
   githubKeys,
-  repositories: repositoriesSchema.parse(env.REPOSITORIES),
+  repositories,
 });
 
 export const buildApp = (deps = makeDeps, clock?: () => Date) => {

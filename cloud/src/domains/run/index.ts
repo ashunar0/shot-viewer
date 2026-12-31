@@ -1,4 +1,13 @@
-export { findBaseline, findFinishedRun, findShownHash, listRunImages, listRuns } from "./queries";
+export {
+  countReviews,
+  findBaseline,
+  findFinishedRun,
+  findReview,
+  findShownHash,
+  listRunImages,
+  listRuns,
+} from "./queries";
+export { decide } from "./usecases/decide";
 export { deleteExpiredRuns } from "./usecases/deleteExpiredRuns";
 export { deleteImages } from "./usecases/deleteImages";
 export { findPreviousImages } from "./usecases/findPreviousImages";

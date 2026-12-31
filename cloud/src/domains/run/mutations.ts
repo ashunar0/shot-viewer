@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "#/db/index";
-import { runImagesTable, runsTable } from "#/db/schema";
-import { afterOf, beforeOf, type RunImage } from "./rules";
+import { decisionsTable, runImagesTable, runsTable } from "#/db/schema";
+import { isIn, isOrphanedDecision } from "./queries";
+import { afterOf, beforeOf, toScope, type DecisionInput, type RunImage } from "./rules";
 
 export const insertRun = (db: Db, run: typeof runsTable.$inferInsert) =>
   db.insert(runsTable).values(run);
@@ -26,3 +27,43 @@ export const deleteRunImagesIn = (db: Db, runIds: SQLWrapper) =>
 
 export const deleteRunsIn = (db: Db, runIds: SQLWrapper) =>
   db.delete(runsTable).where(inArray(runsTable.id, runIds)).returning({ id: runsTable.id });
+
+type DecisionValues = DecisionInput & { by: string; now: Date };
+
+/** 差分のある画像に、承認・却下・取り消しを記録する。すでに同じ状態なら、操作した人と日時を変えない */
+export const saveDecisions = (
+  db: Db,
+  run: typeof runsTable.$inferSelect,
+  { names, decision, by, now }: DecisionValues,
+) =>
+  db
+    .insert(decisionsTable)
+    .select(
+      sql`
+        SELECT ${run.repositoryId}, ${toScope(run)}, ${runImagesTable.name},
+          coalesce(${runImagesTable.beforeHash}, ''), coalesce(${runImagesTable.afterHash}, ''),
+          ${decision}, ${by}, ${now.getTime()}, NULL
+        FROM ${runImagesTable}
+        WHERE ${runImagesTable.runId} = ${run.id} AND ${runImagesTable.kind} <> 'passed'
+          AND ${isIn(runImagesTable.name, names)}
+      `,
+    )
+    .onConflictDoUpdate({
+      target: [
+        decisionsTable.repositoryId,
+        decisionsTable.scope,
+        decisionsTable.name,
+        decisionsTable.beforeHash,
+        decisionsTable.afterHash,
+      ],
+      set: {
+        decision: sql`excluded.decision`,
+        decidedBy: sql`excluded.decided_by`,
+        decidedAt: sql`excluded.decided_at`,
+        fromPullRequest: sql`excluded.from_pull_request`,
+      },
+      setWhere: sql`${decisionsTable.decision} <> excluded.decision`,
+    });
+
+export const deleteOrphanedDecisions = (db: Db) =>
+  db.delete(decisionsTable).where(isOrphanedDecision(db));
