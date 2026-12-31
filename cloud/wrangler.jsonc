@@ -19,8 +19,8 @@
   "vars": {
     // Cloudflare Access のチームのドメイン（例: https://example.cloudflareaccess.com）と、アプリケーションの AUD。
     // どちらかが空なら、画面を表示しない
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "https://hidden-field-644c.cloudflareaccess.com",
+    "ACCESS_AUD": "608b27d3b234aebdb95d86d7a3f9e6063544c4c13e6badacf4bebf5e8c198d40",
     // 結果の送信を許可する GitHub のリポジトリ（例: { "id": "123456789", "mainBranch": "main" }）
     // ashunar0/design-css
     "REPOSITORIES": [{ "id": "1518185881", "mainBranch": "main" }],
