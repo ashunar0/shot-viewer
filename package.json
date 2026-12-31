@@ -1,6 +1,6 @@
 {
   "name": "shot-viewer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "reg-cli の画像の比較結果を、ブラウザで並べて確認するツール",
   "keywords": [
     "visual-regression",
