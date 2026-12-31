@@ -12,8 +12,9 @@ export function useLens(data: ComparisonData, isEnabled: boolean) {
   const [position, setPosition] = useState<Position>();
   const hide = () => setPosition(undefined);
   useEffect(() => {
-    addEventListener("scroll", hide);
-    return () => removeEventListener("scroll", hide);
+    // カードの中のスクロールは window まで伝わらないので、capture で受け取る
+    addEventListener("scroll", hide, { capture: true });
+    return () => removeEventListener("scroll", hide, { capture: true });
   }, []);
   const onPointerMove = ({ clientX, clientY, currentTarget }: PointerEvent) => {
     const { left, top, width } = currentTarget.getBoundingClientRect();

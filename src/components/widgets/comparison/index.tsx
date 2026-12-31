@@ -45,7 +45,6 @@ export function Comparison({
       data-view={view}
       data-strobe={mode.strobe || undefined}
       style={{ "--w": width, "--h": height } as CSSProperties}
-      onScroll={hide}
     >
       {view === "2up" && (
         <div className={pane}>

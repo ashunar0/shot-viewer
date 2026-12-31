@@ -19,7 +19,8 @@ type ImageCardProps = {
 
 export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageCardProps) {
   const card = useRef<HTMLDivElement>(null);
-  const panes = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
   const loaded = useComparison(item, useIsNearby(card));
   const data = loaded?.data;
   // 条件を切り替えると、フォーカスと点滅は元に戻し、Diff のオンとオフは引き継ぐ
@@ -28,9 +29,10 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageC
 
   useLayoutEffect(() => {
     // 表示していない間は位置を測れないので、表示したときにスクロールする
-    if (!data || !panes.current || !isVisible) return;
-    const { top, bottom } = panes.current.getBoundingClientRect();
-    scrollToFirstSpot(panes.current, panes.current, top, bottom);
+    if (!data || !scroller.current || !labels.current || !isVisible) return;
+    const { bottom: top } = labels.current.getBoundingClientRect();
+    const { bottom } = scroller.current.getBoundingClientRect();
+    scrollToFirstSpot(scroller.current, scroller.current, top, bottom);
   }, [data, isVisible]);
 
   return (
@@ -61,25 +63,26 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen }: ImageC
         </div>
       </Card.Header>
       <Card.Body>
-        <div className="grid grid-cols-2 border-b border-border font-semibold">
-          <p className="px-4 py-1.5">変更前</p>
-          <p className="border-l border-border px-4 py-1.5">変更後</p>
-        </div>
-        <div className="grid min-h-70">
-          {data && mode && (
-            <Comparison
-              ref={panes}
-              data={data}
-              mode={mode}
-              className="max-h-160 overflow-y-auto"
-              paneClassName="place-items-center px-8 py-10"
-            />
-          )}
-          {loaded && !data && (
-            <Alert tone="danger" className="m-auto">
-              画像を読み込めません
-            </Alert>
-          )}
+        {/* 見出しと画像を同じ枠に入れ、スクロールバーが幅を取っても中央の線をそろえる。
+            拡大鏡は position: fixed なので、overflow ではなく clip-path で枠の中に収める */}
+        <div ref={scroller} className="max-h-168 overflow-y-auto [clip-path:inset(0)]">
+          <div
+            ref={labels}
+            className="sticky top-0 z-2 grid grid-cols-2 border-b border-border bg-surface font-semibold"
+          >
+            <p className="px-4 py-1.5">変更前</p>
+            <p className="border-l border-border px-4 py-1.5">変更後</p>
+          </div>
+          <div className="grid min-h-70">
+            {data && mode && (
+              <Comparison data={data} mode={mode} paneClassName="place-items-center px-8 py-10" />
+            )}
+            {loaded && !data && (
+              <Alert tone="danger" className="m-auto">
+                画像を読み込めません
+              </Alert>
+            )}
+          </div>
         </div>
       </Card.Body>
       {data?.note && <Card.Footer>{data.note}</Card.Footer>}
