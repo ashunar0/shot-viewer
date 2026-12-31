@@ -3,7 +3,7 @@ export type Kind = "changed" | "added" | "deleted";
 export const kindLabels: Record<Kind, string> = { changed: "変更", added: "追加", deleted: "削除" };
 export const kinds = Object.keys(kindLabels) as Kind[];
 
-/** server.mjs が /report.json で返す内容。画像のファイル名を、種類ごとに分けている */
+/** server.mjs と cloud/ が report.json で返す内容。画像のファイル名を、種類ごとに分けている */
 export type Report = Record<Kind, string[]> & {
   /** 差分のない画像。以前の server.mjs を起動したままの場合は、件数だけが届く */
   passed?: string[];

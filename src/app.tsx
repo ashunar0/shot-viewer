@@ -3,7 +3,7 @@ import { Alert } from "@design-css/react";
 import { ImageScreen } from "./components/screens/image";
 import { ImagesScreen } from "./components/screens/images";
 import { defaultItem, summarize, type Report, type ReportItem, type Subject } from "./domains/report/rules";
-import { useRoute } from "./lib/useRoute";
+import { dataUrl, useRoute } from "./lib/useRoute";
 
 export function App() {
   const [report, setReport] = useState<Report | "failed">();
@@ -25,7 +25,7 @@ export function App() {
 }
 
 async function fetchReport(): Promise<Report> {
-  const response = await fetch("/report.json");
+  const response = await fetch(dataUrl("report.json"));
   if (!response.ok) throw new Error(`report.json: ${response.status}`);
   return response.json();
 }

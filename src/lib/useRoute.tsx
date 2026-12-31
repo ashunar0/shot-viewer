@@ -3,9 +3,13 @@ import { useEffect, useState } from "react";
 export type View = "1up" | "2up";
 export type Route = { image?: string; view: View };
 
+// 手元では /、Cloudflare では /runs/<ID> で開く。比較結果と画像も、この下から読む
+const base = location.pathname.replace(/\/?$/, "/");
+export const dataUrl = (path: string) => new URL(`${base}${path}`, location.origin).href;
+
 export function routeHref({ image, view }: Route) {
-  if (!image) return "/";
-  return `/?${new URLSearchParams({ image, ...(view === "1up" && { view }) })}`;
+  if (!image) return location.pathname;
+  return `${location.pathname}?${new URLSearchParams({ image, ...(view === "1up" && { view }) })}`;
 }
 
 function readRoute(): Route {

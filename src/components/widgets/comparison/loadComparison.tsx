@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReportItem } from "../../../domains/report/rules";
 import { compareImages, type Diff } from "../../../lib/compareImages";
+import { dataUrl } from "../../../lib/useRoute";
 
 // 違う画素の割合がこの値以下なら、開いたときに自動でフォーカスする
 const FEW_PIXELS = 0.002;
@@ -40,7 +41,7 @@ export function useComparison(item: ReportItem, isEnabled = true) {
 }
 
 async function loadComparison({ name, kind }: ReportItem): Promise<ComparisonData> {
-  const url = (side: "before" | "after") => `/image/${side}/${encodeURIComponent(name)}`;
+  const url = (side: "before" | "after") => dataUrl(`image/${side}/${encodeURIComponent(name)}`);
   const [before, after, diff] = await Promise.all([
     kind === "added" ? undefined : loadImage(url("before")),
     kind === "deleted" ? undefined : loadImage(url("after")),

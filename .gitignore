@@ -3,3 +3,4 @@ dist/
 sample/
 sample2/
 .DS_Store
+.claude/
