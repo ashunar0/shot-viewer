@@ -7,6 +7,7 @@
   // 画面のログイン（Cloudflare Access）を設定するまで、デプロイしても公開されないようにする
   "workers_dev": false,
   "preview_urls": false,
+  "routes": [{ "pattern": "vrt.ashunar0.dev", "custom_domain": true }],
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "build": {
     "command": "pnpm hnk prepare",
@@ -21,7 +22,8 @@
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
     // 結果の送信を許可する GitHub のリポジトリ（例: { "id": "123456789", "mainBranch": "main" }）
-    "REPOSITORIES": [],
+    // ashunar0/design-css
+    "REPOSITORIES": [{ "id": "1518185881", "mainBranch": "main" }],
   },
   // 古い実行と画像の削除。日本時間の 3 時
   "triggers": { "crons": ["0 18 * * *"] },
@@ -37,7 +39,7 @@
     {
       "binding": "DB",
       "database_name": "shot-viewer",
-      "database_id": "local",
+      "database_id": "72668de7-aedd-41d9-97bb-912025842038",
       "migrations_dir": "migrations",
     },
   ],
