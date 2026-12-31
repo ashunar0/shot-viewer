@@ -70,6 +70,7 @@ function Screens({ report }: { report: Report }) {
       <div hidden={!!item}>
         <ImagesScreen
           summary={summary}
+          run={report.run}
           isVisible={!item}
           itemOf={itemOf}
           onSelect={(target, next) => setSelection({ ...selection, [target.id]: next })}

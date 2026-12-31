@@ -32,6 +32,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:cloud": "tsc --noEmit && vite build --mode cloud",
     "test": "vitest run --dir tests",
     "prepack": "npm run build"
   },

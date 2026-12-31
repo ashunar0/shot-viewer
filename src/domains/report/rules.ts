@@ -8,7 +8,22 @@ export type Report = Record<Kind, string[]> & {
   /** 差分のない画像。以前の server.mjs を起動したままの場合は、件数だけが届く */
   passed?: string[];
   passedCount: number;
+  /** どの実行の結果か。cloud/ だけが返す */
+  run?: RunSource;
 };
+
+/** 比較したリポジトリとコミット */
+export type RunSource = {
+  repository: string;
+  branch: string;
+  commit: string;
+  pullRequest: number | null;
+  /** ISO 8601 */
+  createdAt: string;
+};
+
+/** 実行の一覧の 1 行 */
+export type RunSummary = RunSource & { id: string; diffCount: number; imageCount: number };
 
 /** 差分のある 1 枚の画像 */
 export type ReportItem = {
