@@ -2,8 +2,7 @@
 
 const TOLERANCE = 8; // 色の差（0〜255）がこの値以下の画素は、違いとして扱わない
 const STRIP = 4096; // 縦に長い画像でもメモリを使いすぎないように、この高さずつ比べる
-const CELL = 8; // 場所をまとめるときの、マス目の大きさ（px）
-const GAP = 4; // 間が GAP マス以内の違いは、同じ場所として数える
+const CELL = 8; // 場所をまとめるときの、マス目の大きさ（px）。隣り合うマスの違いは、同じ場所として数える
 const GREEN = 0xff33ff4f; // #4fff33（ABGR の順）。透け具合は design.css の --diff-opacity で決める
 
 onmessage = async ({ data: { id, urls } }) => {
@@ -25,9 +24,7 @@ async function loadBitmap(url) {
 function compare(before, after) {
   const width = Math.max(before.width, after.width);
   const height = Math.max(before.height, after.height);
-  const columns = Math.ceil(width / CELL);
-  const rows = Math.ceil(height / CELL);
-  const cells = new Uint8Array(columns * rows);
+  const grid = cellGrid(width, height);
   const readBefore = stripReader(before, width, height);
   const readAfter = stripReader(after, width, height);
   const tiles = [];
@@ -44,12 +41,11 @@ function compare(before, after) {
       mask[i] = GREEN;
       pixels++;
       const x = i % width;
-      const y = top + (i - x) / width;
-      cells[Math.floor(y / CELL) * columns + Math.floor(x / CELL)] = 1;
+      grid.add(x, top + (i - x) / width);
     }
     if (mask) tiles.push({ top, height: h, bitmap: toBitmap(mask, width, h) });
   }
-  return { tiles, pixels, spots: findSpots(cells, columns, rows) };
+  return { tiles, pixels, spots: findSpots(grid) };
 }
 
 function stripReader(bitmap, width, height) {
@@ -75,32 +71,52 @@ function toBitmap(mask, width, height) {
   return canvas.transferToImageBitmap();
 }
 
-// 違いのあるマスのうち、近いものどうしをつないで 1 つの場所にする。上から順に返す
-function findSpots(cells, columns, rows) {
+/** マス目ごとに、違う画素のある範囲を記録する */
+function cellGrid(width, height) {
+  const columns = Math.ceil(width / CELL);
+  const rows = Math.ceil(height / CELL);
+  const left = new Int32Array(columns * rows);
+  const top = new Int32Array(columns * rows);
+  const right = new Int32Array(columns * rows); // 0 のマスには違いがない
+  const bottom = new Int32Array(columns * rows);
+  const add = (x, y) => {
+    const cell = Math.floor(y / CELL) * columns + Math.floor(x / CELL);
+    const isEmpty = !right[cell];
+    if (isEmpty || x < left[cell]) left[cell] = x;
+    if (isEmpty) top[cell] = y; // 画素は上の行から順に届く
+    if (x >= right[cell]) right[cell] = x + 1;
+    bottom[cell] = y + 1;
+  };
+  return { columns, rows, left, top, right, bottom, add };
+}
+
+// 違いのあるマスのうち、隣り合うものをつないで 1 つの場所にする。上から順に返す
+function findSpots({ columns, rows, left, top, right, bottom }) {
   const spots = [];
-  for (let start = 0; start < cells.length; start++) {
-    if (!cells[start]) continue;
-    cells[start] = 0;
+  const isDone = new Uint8Array(right.length);
+  for (let start = 0; start < right.length; start++) {
+    if (!right[start] || isDone[start]) continue;
+    isDone[start] = 1;
     const queue = [start];
-    let [left, top, right, bottom] = [Infinity, Infinity, 0, 0];
+    let [x1, y1, x2, y2] = [Infinity, Infinity, 0, 0];
     while (queue.length) {
       const cell = queue.pop();
-      const x = cell % columns;
-      const y = (cell - x) / columns;
-      left = Math.min(left, x);
-      right = Math.max(right, x + 1);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y + 1);
-      for (let ny = Math.max(0, y - GAP - 1); ny <= Math.min(rows - 1, y + GAP + 1); ny++) {
-        for (let nx = Math.max(0, x - GAP - 1); nx <= Math.min(columns - 1, x + GAP + 1); nx++) {
-          const next = ny * columns + nx;
-          if (!cells[next]) continue;
-          cells[next] = 0;
+      const column = cell % columns;
+      const row = (cell - column) / columns;
+      x1 = Math.min(x1, left[cell]);
+      y1 = Math.min(y1, top[cell]);
+      x2 = Math.max(x2, right[cell]);
+      y2 = Math.max(y2, bottom[cell]);
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+        for (let c = Math.max(0, column - 1); c <= Math.min(columns - 1, column + 1); c++) {
+          const next = r * columns + c;
+          if (!right[next] || isDone[next]) continue;
+          isDone[next] = 1;
           queue.push(next);
         }
       }
     }
-    spots.push({ x: left * CELL, y: top * CELL, width: (right - left) * CELL, height: (bottom - top) * CELL });
+    spots.push({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 });
   }
   return spots.sort((a, b) => a.y - b.y || a.x - b.x);
 }

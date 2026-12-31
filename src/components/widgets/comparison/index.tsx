@@ -131,31 +131,32 @@ function DiffTile({ tile, data }: { tile: Tile; data: ComparisonData }) {
   );
 }
 
-/** 列の全体を暗くして、違いのある場所の周りだけを丸く抜く */
+/** 列の全体を暗くして、違いのある場所だけを、少し広げた角丸の形に抜く */
 function Spotlight({ spots, data: { width, height } }: { spots: Spot[]; data: ComparisonData }) {
   const id = useId();
   return (
     <svg className="spotlight" aria-hidden="true">
-      <radialGradient id={`${id}-light`}>
-        <stop offset="0.45" />
-        <stop offset="1" stopOpacity="0" />
-      </radialGradient>
       <mask id={`${id}-mask`}>
-        <rect fill="#fff" />
+        <rect className="shade" fill="#fff" />
         {/* svg で囲み、光を画像の範囲に収める */}
         <svg>
           {spots.map((spot) => (
-            <circle
+            <rect
               key={`${spot.x},${spot.y}`}
-              cx={percent(spot.x + spot.width / 2, width)}
-              cy={percent(spot.y + spot.height / 2, height)}
-              fill={`url(#${id}-light)`}
-              style={{ "--r": Math.hypot(spot.width, spot.height) / 2 / width } as CSSProperties}
+              className="light"
+              style={
+                {
+                  "--x": percent(spot.x + spot.width / 2, width),
+                  "--y": percent(spot.y + spot.height / 2, height),
+                  "--width": percent(spot.width, width),
+                  "--height": percent(spot.height, height),
+                } as CSSProperties
+              }
             />
           ))}
         </svg>
       </mask>
-      <rect mask={`url(#${id}-mask)`} />
+      <rect className="shade" mask={`url(#${id}-mask)`} />
     </svg>
   );
 }

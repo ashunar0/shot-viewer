@@ -70,7 +70,7 @@
   pointer-events: none;
 }
 /* 画像の外の余白まで暗くする。はみ出した分は .pane が切り取る */
-.spotlight rect {
+.spotlight .shade {
   x: -4000px;
   y: -4000px;
   width: calc(100% + 8000px);
@@ -79,8 +79,16 @@
 .spotlight > rect {
   fill: var(--focus-shade);
 }
-.spotlight circle {
-  r: calc(var(--r) * 100cqw + 30px);
+/* 違いの範囲を 10px ずつ広げる。数 px の違いも見つけられるように、直径 30px より小さくしない */
+.spotlight .light {
+  --light-w: max(var(--width) + 20px, 30px);
+  --light-h: max(var(--height) + 20px, 30px);
+  x: calc(var(--x) - var(--light-w) / 2);
+  y: calc(var(--y) - var(--light-h) / 2);
+  width: var(--light-w);
+  height: var(--light-h);
+  rx: 15px;
+  filter: blur(4px);
 }
 
 [data-magnify] {
