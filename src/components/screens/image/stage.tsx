@@ -80,7 +80,7 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
         view={view}
         side={shownSide}
         className="min-h-[calc(100dvh-(--spacing(33.25)))]"
-        paneClassName="content-start p-6 max-sm:p-4"
+        paneClassName="content-start"
       />
     </div>
   );
