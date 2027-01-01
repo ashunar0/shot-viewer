@@ -44,8 +44,8 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
   return (
     // すぐに読み込めたときは、薄くしない
     <div className={isStale ? "opacity-40 transition-opacity delay-150" : ""}>
-      <div ref={labels} className="sticky top-21.25 z-2 bg-surface">
-        <div className="relative flex h-10.5 items-center border-b border-border">
+      <div ref={labels} className="z-2 bg-surface xl:sticky xl:top-21.25">
+        <div className="relative flex h-12 items-center border-b border-border">
           {view === "2up" ? (
             <>
               <Label side="before" data={data} className="w-1/2" />
@@ -55,7 +55,7 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
             <Label side={shownSide} data={data} />
           )}
           {data.diff && (
-            <div className="mr-3.5 ml-auto flex items-center gap-2">
+            <div className="mr-6 ml-auto max-sm:mr-2 flex items-center gap-2">
               {view === "1up" && (
                 <>
                   <Hint text="Before と After を切り替え" keyName="1">
@@ -79,8 +79,8 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
         mode={mode}
         view={view}
         side={shownSide}
-        className="min-h-[calc(100dvh-(--spacing(31.75)))]"
-        paneClassName="content-start p-5"
+        className="min-h-[calc(100dvh-(--spacing(33.25)))]"
+        paneClassName="content-start p-6 max-sm:p-4"
       />
     </div>
   );
@@ -88,8 +88,8 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
 
 function Label({ side, data, className = "" }: { side: Side; data: ComparisonData; className?: string }) {
   return (
-    <p className={`pl-5 text-fg-muted ${className}`}>
-      <b className="mr-1 text-fg">{side === "before" ? "Before" : "After"}</b> {sizeOf(data[side])}
+    <p className={`pl-6 whitespace-nowrap text-fg-muted max-sm:pl-4 ${className}`}>
+      <b className="mr-1 text-fg">{side === "before" ? "Before" : "After"}</b> <span className="max-sm:hidden">{sizeOf(data[side])}</span>
     </p>
   );
 }

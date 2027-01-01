@@ -8,7 +8,7 @@ import { Hint } from "../../shared/hint";
 import { BackToListIcon, NextIcon, PreviousIcon } from "../../shared/icons";
 import { preloadComparison, useComparison } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
-import { SubjectChanges, SubjectName } from "../../widgets/subjectName";
+import { SubjectBadge, SubjectName } from "../../widgets/subjectName";
 import { ReviewActions } from "./reviewActions";
 import { Stage } from "./stage";
 
@@ -96,10 +96,11 @@ export function ImageScreen({
     >
       <header className="sticky top-0 z-3 bg-surface">
         <Progress aria-label="表示中のコンポーネントの位置" value={position} max={total} />
-        <div className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 py-3 pr-5 pl-2">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* 1 行に収まらない幅では折り返す。1 行のときの高さは、stage.tsx の固定する位置に使う */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3 xl:grid xl:min-h-20 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:py-0">
+          <div className="-ml-2 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 xl:w-auto xl:flex-nowrap">
             <Hint text="一覧へ戻る" keyName="Esc">
-              <IconButton label="一覧へ戻る" size="sm" asChild>
+              <IconButton label="一覧へ戻る" size="lg" asChild>
                 <a
                   href={routeHref({ view: "2up" })}
                   onClick={(event) => {
@@ -112,19 +113,16 @@ export function ImageScreen({
                 </a>
               </IconButton>
             </Hint>
-            <div className="min-w-0">
-              {/* 折り返すと高さが変わり、下に固定した行と重なる */}
-              <div className="flex items-center gap-4">
-                <h1 className="truncate text-base" title={subject.id}>
-                  <SubjectName subject={subject} />
-                </h1>
-                <Hint text="条件を切り替え" keyName="Shift + ↑ ↓">
-                  <div className="shrink-0">
-                    <ConditionSelect subject={subject} item={item} onChange={onSelect} />
-                  </div>
-                </Hint>
+            <h1 className="truncate text-base" title={subject.id}>
+              <SubjectName subject={subject} />
+            </h1>
+            <Hint text="条件を切り替え" keyName="Shift + ↑ ↓">
+              <div className="shrink-0">
+                <ConditionSelect size="md" subject={subject} item={item} onChange={onSelect} />
               </div>
-              <SubjectChanges subject={subject} />
+            </Hint>
+            <div className="shrink-0">
+              <SubjectBadge subject={subject} />
             </div>
           </div>
           <Tabs.List aria-label="並べ方" className={item.kind === "changed" ? "" : "invisible"}>
@@ -132,7 +130,7 @@ export function ImageScreen({
             <Tabs.Trigger value="1up">1 up</Tabs.Trigger>
             <Tabs.Trigger value="2up">2 up</Tabs.Trigger>
           </Tabs.List>
-          <div className="flex items-center justify-end gap-5">
+          <div className="ml-auto flex items-center justify-end gap-4 xl:gap-6">
             {review && subjectReview && (
               <>
                 <p className="shrink-0">
@@ -147,14 +145,14 @@ export function ImageScreen({
                 />
               </>
             )}
-            <nav className="flex gap-1.5">
+            <nav className="flex gap-2">
               <Hint text="前のコンポーネント" keyName="←">
-                <IconButton label="前のコンポーネント" size="sm" emphasis="outline" round disabled={position === 1} onClick={() => onMove(-1)}>
+                <IconButton label="前のコンポーネント" size="lg" emphasis="outline" round disabled={position === 1} onClick={() => onMove(-1)}>
                   <PreviousIcon />
                 </IconButton>
               </Hint>
               <Hint text="次のコンポーネント" keyName="→">
-                <IconButton label="次のコンポーネント" size="sm" emphasis="outline" round disabled={position === total} onClick={() => onMove(1)}>
+                <IconButton label="次のコンポーネント" size="lg" emphasis="outline" round disabled={position === total} onClick={() => onMove(1)}>
                   <NextIcon />
                 </IconButton>
               </Hint>

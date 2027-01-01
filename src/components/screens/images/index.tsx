@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { Alert, Badge, Button, Link } from "@hisui-ui/react";
+import { Alert, Button, Link } from "@hisui-ui/react";
 import type { ReviewController } from "../../../domains/report/client/useReview";
 import {
   countReviews,
-  isPartial,
   kindLabels,
   kinds,
   type Kind,
@@ -16,7 +15,7 @@ import {
   type Summary,
 } from "../../../domains/report/rules";
 import { RunHeading } from "../../widgets/runSource";
-import { SubjectName } from "../../widgets/subjectName";
+import { SubjectBadge, SubjectName } from "../../widgets/subjectName";
 import { ReviewBadge } from "../../widgets/review";
 import { ImageCard } from "./imageCard";
 import { ReviewBar } from "./reviewBar";
@@ -213,7 +212,7 @@ function Overview({ rows, onSelect }: OverviewProps) {
                 {review && review.state !== "unreviewed" ? (
                   <ReviewBadge state={review.state} />
                 ) : (
-                  <OverviewCount subject={subject} />
+                  <SubjectBadge subject={subject} />
                 )}
               </a>
             </Button>
@@ -221,17 +220,5 @@ function Overview({ rows, onSelect }: OverviewProps) {
         ))}
       </ul>
     </nav>
-  );
-}
-
-/** 一部の条件だけが変わったことは、原因を調べる手がかりになるので表示する */
-function OverviewCount({ subject }: { subject: Subject }) {
-  const { kind, items, total } = subject;
-  if (kind !== "changed") return <Badge size="sm">{kindLabels[kind]}</Badge>;
-  if (!isPartial(subject)) return null;
-  return (
-    <Badge size="sm" tone="warning">
-      {total} 条件中 {items.length} 条件
-    </Badge>
   );
 }

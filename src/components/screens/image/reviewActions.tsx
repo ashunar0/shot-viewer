@@ -26,11 +26,11 @@ export function ReviewActions({ subject, review, canApprove, isReady, onDecide }
   const isDecided = review.state !== "unreviewed";
   const isWhole = review.unreviewed.length === subject.items.length;
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex flex-wrap-reverse items-center justify-end gap-2 xl:shrink-0 xl:flex-nowrap">
       {/* すべて未確認なら、押せるボタンでわかる */}
       {(!isWhole || !canApprove) && <SubjectReviewBadge subject={subject} review={review} />}
       {canApprove && isDecided && (
-        <Button size="sm" emphasis="ghost" onClick={() => onDecide("none")}>
+        <Button emphasis="ghost" onClick={() => onDecide("none")}>
           取り消し
         </Button>
       )}
@@ -38,7 +38,6 @@ export function ReviewActions({ subject, review, canApprove, isReady, onDecide }
         buttons.map(({ decision, label, keyName, emphasis, tone }) => (
           <Hint key={decision} text={label} keyName={keyName}>
             <Button
-              size="sm"
               emphasis={emphasis}
               tone={tone}
               disabled={isDecided || !isReady}
