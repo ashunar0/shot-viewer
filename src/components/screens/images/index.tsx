@@ -7,6 +7,7 @@ import {
   isPartial,
   kindLabels,
   kinds,
+  type Kind,
   reviewSubject,
   type ReportItem,
   type RunSource,
@@ -88,6 +89,7 @@ export function ImagesScreen({
               key={kind}
               label={kindLabels[kind]}
               value={subjects.filter((subject) => subject.kind === kind).length}
+              color={kindColors[kind]}
             />
           ))}
           {subjectCount !== undefined && (
@@ -175,10 +177,19 @@ function GithubAlert({ onResend }: { onResend: () => Promise<void> }) {
   );
 }
 
-const Count = ({ label, value }: { label: string; value: number }) => (
+const kindColors: Record<Kind, string> = {
+  changed: "text-warning-fg",
+  added: "text-success-fg",
+  deleted: "text-danger-fg",
+};
+
+type CountProps = { label: string; value: number; color?: string };
+
+/** 0 件は、差分があるように見えないように色を付けない */
+const Count = ({ label, value, color = "text-fg" }: CountProps) => (
   <div className="flex min-w-10 flex-col-reverse text-fg-muted">
     <dt>{label}</dt>
-    <dd className="text-2xl">{value}</dd>
+    <dd className={`text-2xl font-semibold ${value ? color : ""}`}>{value}</dd>
   </div>
 );
 
