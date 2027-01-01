@@ -204,7 +204,12 @@ function Overview({ rows, onSelect }: OverviewProps) {
       <ul className="flex flex-wrap gap-2">
         {rows.map(({ subject, review }) => (
           <li key={subject.id}>
-            <Button asChild emphasis="outline" size="sm" className="font-normal">
+            <Button
+              asChild
+              emphasis="outline"
+              size="sm"
+              className="font-normal max-sm:h-auto max-sm:min-h-8 max-sm:py-1 max-sm:whitespace-normal"
+            >
               <a href={`#${encodeURIComponent(subject.id)}`} onClick={onSelect}>
                 <span>
                   <SubjectName subject={subject} />
