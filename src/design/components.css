@@ -6,11 +6,17 @@
     font-weight: var(--ui-font-semibold);
   }
 
+  /* 標準の sm は上下の余白がなく、文字が詰まって見える */
+  [data-scope="badge"][data-part="root"][data-size="sm"] {
+    padding: calc(var(--ui-spacing) * 0.5) calc(var(--ui-spacing) * 2);
+  }
+
   /* 確認の状態の Badge。標準の塗りの色では、小さい白い文字が読みにくいので、文字用の濃い色で塗る */
   [data-scope="badge"][data-part="root"][data-emphasis="solid"] {
     --ui-color-success-solid: var(--ui-color-success-fg);
     --ui-color-danger-solid: var(--ui-color-danger-fg);
     --ui-color-warning-solid: var(--ui-color-warning-fg);
+    font-weight: var(--ui-font-semibold);
   }
 
   /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */
