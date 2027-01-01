@@ -42,20 +42,23 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen, review }
   return (
     <Card.Root ref={card} id={subject.id} elevated className="scroll-m-4 target:animate-arrive">
       <Card.Header>
-        <Card.Title asChild>
-          <h2>
-            <Link
-              href={routeHref({ image: item.name, view: "2up" })}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-                event.preventDefault();
-                onOpen(item);
-              }}
-            >
-              <SubjectName subject={subject} />
-            </Link>
-          </h2>
-        </Card.Title>
+        <div className="flex items-center gap-3">
+          <Card.Title asChild>
+            <h2>
+              <Link
+                href={routeHref({ image: item.name, view: "2up" })}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  onOpen(item);
+                }}
+              >
+                <SubjectName subject={subject} />
+              </Link>
+            </h2>
+          </Card.Title>
+          {review && <SubjectReviewBadge subject={subject} review={review} />}
+        </div>
         <ConditionSelect subject={subject} item={item} onChange={onSelect} />
         <SubjectChanges subject={subject} />
         <div className="ml-auto">
@@ -65,7 +68,6 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen, review }
             mode && <DiffTools mode={mode} onChange={(next) => setChanged({ data, mode: next })} />
           )}
         </div>
-        {review && <SubjectReviewBadge subject={subject} review={review} />}
       </Card.Header>
       <Card.Body>
         {/* 見出しと画像を同じ枠に入れ、スクロールバーが幅を取っても中央の線をそろえる。

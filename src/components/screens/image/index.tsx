@@ -8,6 +8,7 @@ import { Hint } from "../../shared/hint";
 import { BackToListIcon, NextIcon, PreviousIcon } from "../../shared/icons";
 import { preloadComparison, useComparison } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
+import { SubjectReviewBadge } from "../../widgets/review";
 import { SubjectBadge, SubjectName } from "../../widgets/subjectName";
 import { ReviewActions } from "./reviewActions";
 import { Stage } from "./stage";
@@ -116,6 +117,11 @@ export function ImageScreen({
             <h1 className="truncate text-base" title={subject.id}>
               <SubjectName subject={subject} />
             </h1>
+            {subjectReview && (
+              <div className="-ml-1 shrink-0">
+                <SubjectReviewBadge subject={subject} review={subjectReview} />
+              </div>
+            )}
             <Hint text="条件を切り替え" keyName="Shift + ↑ ↓">
               <div className="shrink-0">
                 <ConditionSelect size="md" subject={subject} item={item} onChange={onSelect} />
@@ -137,7 +143,6 @@ export function ImageScreen({
                   未確認 <b>{unreviewedCount}</b> 件
                 </p>
                 <ReviewActions
-                  subject={subject}
                   review={subjectReview}
                   canApprove={review.canApprove}
                   isReady={isReady}

@@ -1,12 +1,10 @@
 import { Button } from "@hisui-ui/react";
-import type { Decision, Subject, SubjectReview } from "../../../domains/report/rules";
+import type { Decision, SubjectReview } from "../../../domains/report/rules";
 import { Hint } from "../../shared/hint";
-import { SubjectReviewBadge } from "../../widgets/review";
 
 type ReviewActionsProps = {
-  subject: Subject;
   review: SubjectReview;
-  /** 承認できない人には、状態だけを表示する */
+  /** 承認できない人には、ボタンを表示しない */
   canApprove: boolean;
   /** 画像を表示し終えるまでは、見ていない画像の承認を防ぐために false */
   isReady: boolean;
@@ -20,15 +18,12 @@ const buttons = [
 
 /**
  * 承認と却下。続けて押せるように、どの状態でも同じ位置に表示する。
- * 幅の変わる状態と「取り消し」は、位置に影響しない左側に置く
+ * 「取り消し」は、位置に影響しない左側に置く
  */
-export function ReviewActions({ subject, review, canApprove, isReady, onDecide }: ReviewActionsProps) {
+export function ReviewActions({ review, canApprove, isReady, onDecide }: ReviewActionsProps) {
   const isDecided = review.state !== "unreviewed";
-  const isWhole = review.unreviewed.length === subject.items.length;
   return (
     <div className="flex flex-wrap-reverse items-center justify-end gap-2 xl:shrink-0 xl:flex-nowrap">
-      {/* すべて未確認なら、押せるボタンでわかる */}
-      {(!isWhole || !canApprove) && <SubjectReviewBadge subject={subject} review={review} />}
       {canApprove && isDecided && (
         <Button emphasis="ghost" onClick={() => onDecide("none")}>
           取り消し
