@@ -45,7 +45,7 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
     // すぐに読み込めたときは、薄くしない
     <div className={isStale ? "opacity-40 transition-opacity delay-150" : ""}>
       <div ref={labels} className="z-2 bg-surface xl:sticky xl:top-21.25">
-        <div className="relative flex h-12 items-center border-b border-border">
+        <div className="relative flex h-12 items-center border-y border-border">
           {view === "2up" ? (
             <>
               <Label side="before" data={data} className="w-1/2" />
