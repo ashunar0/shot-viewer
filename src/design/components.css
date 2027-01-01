@@ -1,6 +1,11 @@
-/* このアプリだけの、コンポーネントの配置。色や形は hisui のまま使う */
+/* このアプリだけの、コンポーネントの配置と文字の太さ。色や形は hisui のまま使う */
 
 @layer ui.design {
+  /* 主な操作のボタン（承認、確認を開始など）は、文字を太くする */
+  [data-scope="button"][data-part="root"][data-tone="accent"][data-emphasis="solid"] {
+    font-weight: var(--ui-font-semibold);
+  }
+
   /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */
   [data-scope="card"][data-part="root"] {
     gap: 0;
