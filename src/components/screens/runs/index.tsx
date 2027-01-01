@@ -1,4 +1,4 @@
-import { Badge, Card, Link, Table } from "@design-css/react";
+import { Badge, Card, Link, Table } from "@hisui-ui/react";
 import type { RunSummary } from "../../../domains/report/rules";
 import { ReviewBadge } from "../../widgets/review";
 import { formatDate, shortCommit } from "../../widgets/runSource";

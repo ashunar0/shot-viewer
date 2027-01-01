@@ -70,7 +70,7 @@ GitHub Actions で撮影した画像を前回と比べ、結果を URL で共有
 
 | 変更する内容 | ファイル |
 |---|---|
-| 色、文字、角丸 | `src/design/design.css`。変数で表せない見た目は `src/design/components.css` |
+| 色、文字、角丸 | 標準は hisui（`@hisui-ui/react`）の値。このアプリだけの値は `src/design/design.css`、コンポーネントの配置は `src/design/components.css` |
 | 差分の判定基準 | `src/lib/diffWorker.js` の先頭の定数 |
 | フォーカスを自動でオンにする基準 | `src/components/widgets/comparison/loadComparison.tsx` の `FEW_PIXELS` |
 

@@ -1,4 +1,4 @@
-import { Button, Dialog, Switch } from "@design-css/react";
+import { Button, Dialog, Switch } from "@hisui-ui/react";
 
 type ReviewBarProps = {
   /** 未確認のコンポーネントの数と、画像の数 */

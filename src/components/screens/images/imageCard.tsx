@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Alert, Badge, Card, Link } from "@design-css/react";
+import { Alert, Badge, Card, Link } from "@hisui-ui/react";
 import { kindLabels, type ReportItem, type Subject, type SubjectReview } from "../../../domains/report/rules";
 import { routeHref } from "../../../lib/useRoute";
 import { Comparison, initialMode, scrollToFirstSpot, type DiffMode } from "../../widgets/comparison";

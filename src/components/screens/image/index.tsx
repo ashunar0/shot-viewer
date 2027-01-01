@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, IconButton, Progress, Tabs } from "@design-css/react";
+import { Alert, IconButton, Progress, Tabs } from "@hisui-ui/react";
 import type { ReviewController } from "../../../domains/report/client/useReview";
 import { reviewSubject, type Decision, type ReportItem, type Subject } from "../../../domains/report/rules";
 import { useKeys } from "../../../lib/useKeys";

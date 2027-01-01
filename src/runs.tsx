@@ -1,7 +1,7 @@
 // 実行の一覧。cloud/ だけで使い、npx shot-viewer のビルドには含めない
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Alert } from "@design-css/react";
+import { Alert } from "@hisui-ui/react";
 import "./app.css";
 import { RunsScreen } from "./components/screens/runs";
 import type { RunSummary } from "./domains/report/rules";

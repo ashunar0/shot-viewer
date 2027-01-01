@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { Alert, Badge, Button, Link } from "@design-css/react";
+import { Alert, Badge, Button, Link } from "@hisui-ui/react";
 import type { ReviewController } from "../../../domains/report/client/useReview";
 import {
   countReviews,

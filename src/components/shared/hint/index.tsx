@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Tooltip } from "@design-css/react";
+import { Tooltip } from "@hisui-ui/react";
 
 /** ボタンの説明と、使えるキーを表示する */
 export function Hint({ text, keyName, children }: { text: string; keyName?: string; children: ReactElement }) {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@design-css/react";
+import { Button } from "@hisui-ui/react";
 import { useKeys } from "../../../lib/useKeys";
 import type { View } from "../../../lib/useRoute";
 import { Hint } from "../../shared/hint";

@@ -1,4 +1,4 @@
-import { Badge } from "@design-css/react";
+import { Badge } from "@hisui-ui/react";
 import { describeChanges, isPartial, type Subject } from "../../../domains/report/rules";
 
 export function SubjectName({ subject }: { subject: Subject }) {

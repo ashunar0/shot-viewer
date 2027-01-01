@@ -1,4 +1,4 @@
-import { Alert, Button } from "@design-css/react";
+import { Alert, Button } from "@hisui-ui/react";
 import { pullRequestUrl, type ReviewState, type RunSource } from "../../../domains/report/rules";
 
 type ReviewResultProps = {

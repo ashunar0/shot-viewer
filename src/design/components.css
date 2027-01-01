@@ -1,11 +1,10 @@
-/* design.css の値だけでは表せない、コンポーネントの見た目 */
+/* このアプリだけの、コンポーネントの配置。色や形は hisui のまま使う */
 
 @layer ui.design {
   /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */
   [data-scope="card"][data-part="root"] {
     gap: 0;
     padding: 0;
-    border: 0;
   }
   [data-scope="card"][data-part="header"] {
     flex-direction: row;
@@ -15,39 +14,11 @@
     padding: var(--ui-spacing) calc(var(--ui-spacing) * 4);
     border-bottom: var(--ui-border-width) solid var(--ui-color-border);
   }
-  [data-scope="card"][data-part="title"] {
-    font-size: var(--ui-text-sm);
-    font-weight: var(--ui-font-normal);
-  }
   [data-scope="card"][data-part="footer"] {
     justify-content: center;
     padding: calc(var(--ui-spacing) * 2.5);
     border-top: var(--ui-border-width) solid var(--ui-color-border);
     color: var(--ui-color-fg-muted);
-  }
-
-  /* 名前のリンクには、下線を付けない */
-  [data-scope="link"][data-part="root"] {
-    text-decoration-line: none;
-  }
-
-  /* 件数を示す、両端が半円の Badge */
-  [data-scope="badge"][data-part="root"] {
-    padding-inline: calc(var(--ui-spacing) * 2);
-    border-radius: calc(var(--ui-spacing) * 4);
-  }
-
-  /* 1 up / 2 up の丸い切り替え */
-  [data-scope="tabs"][data-part="list"] {
-    gap: 0;
-    padding: 0;
-    border-radius: var(--ui-control-height-sm);
-    background-color: var(--switch-track);
-  }
-  [data-scope="tabs"][data-part="indicator"] {
-    border: var(--ui-border-width) solid var(--switch-track);
-    border-radius: var(--ui-control-height-sm);
-    box-shadow: none;
   }
 
   /* 条件の一覧は、画面に収まる限り全部表示する。標準の高さでは 10 件で切れ、続きがあることに気づけない */

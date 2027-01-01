@@ -1,4 +1,4 @@
-import { Button } from "@design-css/react";
+import { Button } from "@hisui-ui/react";
 import type { Decision, Subject, SubjectReview } from "../../../domains/report/rules";
 import { Hint } from "../../shared/hint";
 import { SubjectReviewBadge } from "../../widgets/review";

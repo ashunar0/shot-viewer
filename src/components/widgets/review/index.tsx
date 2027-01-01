@@ -1,4 +1,4 @@
-import { Badge, Tooltip, type BadgeProps } from "@design-css/react";
+import { Badge, Tooltip, type BadgeProps } from "@hisui-ui/react";
 import { reviewStateLabels, type ReviewState, type Subject, type SubjectReview } from "../../../domains/report/rules";
 import { formatDate } from "../runSource";
 

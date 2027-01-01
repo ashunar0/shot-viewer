@@ -4,6 +4,6 @@ allowBuilds:
   esbuild: true
   workerd: true
 minimumReleaseAgeExclude:
-  - '@design-css/core@0.1.0'
-  - '@design-css/react@0.1.0'
-  - '@design-css/styles@0.1.0'
+  - '@design-css/core@0.1.1'
+  - '@design-css/react@0.1.1'
+  - '@design-css/styles@0.1.1'

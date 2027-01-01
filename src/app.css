@@ -1,9 +1,9 @@
-@import "@design-css/styles/styles.css";
+@import "@hisui-ui/react/styles.css";
 @import "tailwindcss";
 @import "./design/design.css";
 @import "./design/components.css";
-@import "@design-css/styles/page.css";
-@import "@design-css/styles/tailwind.css";
+@import "@hisui-ui/react/page.css";
+@import "@hisui-ui/react/tailwind.css";
 
 /* 画像の高さでスクロールバーの有無が変わっても、承認と却下のボタンの位置を変えない */
 html:has([data-keep-gutter]) {

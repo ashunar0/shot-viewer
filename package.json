@@ -49,8 +49,7 @@
     }
   },
   "devDependencies": {
-    "@design-css/react": "0.1.0",
-    "@design-css/styles": "0.1.0",
+    "@hisui-ui/react": "file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

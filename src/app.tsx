@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, toaster, Toaster } from "@design-css/react";
+import { Alert, toaster, Toaster } from "@hisui-ui/react";
 import { ImageScreen } from "./components/screens/image";
 import { ImagesScreen } from "./components/screens/images";
 import { fetchReport, RequestError } from "./domains/report/client/transport";

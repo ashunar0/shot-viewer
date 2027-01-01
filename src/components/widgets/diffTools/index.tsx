@@ -1,4 +1,4 @@
-import { Button, IconButton } from "@design-css/react";
+import { Button, IconButton } from "@hisui-ui/react";
 import { Hint } from "../../shared/hint";
 import { DiffIcon, FocusIcon, StrobeIcon } from "../../shared/icons";
 import type { DiffMode } from "../comparison";

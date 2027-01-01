@@ -1,4 +1,4 @@
-import { Select } from "@design-css/react";
+import { Select } from "@hisui-ui/react";
 import { conditionLabel, kindLabels, type ReportItem, type Subject } from "../../../domains/report/rules";
 
 type ConditionSelectProps = { subject: Subject; item: ReportItem; onChange: (item: ReportItem) => void };

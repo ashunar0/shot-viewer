@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "@design-css/react";
+import { Icon } from "@hisui-ui/react";
 
 type LineIconProps = { viewBox?: string; size?: "xl"; children: ReactNode };
 
