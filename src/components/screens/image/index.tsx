@@ -91,7 +91,7 @@ export function ImageScreen({
       onValueChange={({ value }) => onViewChange(value as View)}
       // マウスで切り替えたあとも、矢印キーで前後のコンポーネントに移動できるように、タブからフォーカスを外す
       onClick={(event) => event.detail > 0 && (document.activeElement as HTMLElement).blur()}
-      className="min-h-dvh bg-surface-muted"
+      className="min-h-dvh"
       data-keep-gutter={!!review || undefined}
     >
       <header className="sticky top-0 z-3 bg-surface">
