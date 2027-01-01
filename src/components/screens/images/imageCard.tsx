@@ -41,8 +41,8 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen, review }
 
   return (
     <Card.Root ref={card} id={subject.id} elevated className="scroll-m-4 target:animate-arrive">
-      <Card.Header>
-        <div className="flex items-center gap-3">
+      <Card.Header className="max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-3 max-sm:py-2">
+        <div className="flex items-center gap-3 max-sm:w-full">
           <Card.Title asChild>
             <h2>
               <Link
