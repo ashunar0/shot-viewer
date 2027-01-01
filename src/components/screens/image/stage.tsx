@@ -58,7 +58,7 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
             <div className="mr-3.5 ml-auto flex items-center gap-2">
               {view === "1up" && (
                 <>
-                  <Hint text="変更前と変更後を切り替え" keyName="1">
+                  <Hint text="Before と After を切り替え" keyName="1">
                     <Button size="sm" emphasis="ghost" tone="accent" onClick={switchSide}>
                       <SwitchIcon />
                       Switch
@@ -89,7 +89,7 @@ export function Stage({ data, view, isStale, isDiffOn, onDiffChange }: StageProp
 function Label({ side, data, className = "" }: { side: Side; data: ComparisonData; className?: string }) {
   return (
     <p className={`pl-5 text-fg-muted ${className}`}>
-      <b className="mr-1 text-fg">{side === "before" ? "変更前" : "変更後"}</b> {sizeOf(data[side])}
+      <b className="mr-1 text-fg">{side === "before" ? "Before" : "After"}</b> {sizeOf(data[side])}
     </p>
   );
 }

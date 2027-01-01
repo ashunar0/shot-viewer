@@ -74,8 +74,8 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen, review }
             ref={labels}
             className="sticky top-0 z-2 grid grid-cols-2 border-b border-border bg-surface font-semibold"
           >
-            <p className="px-4 py-1.5">変更前</p>
-            <p className="border-l border-border px-4 py-1.5">変更後</p>
+            <p className="px-4 py-1.5">Before</p>
+            <p className="border-l border-border px-4 py-1.5">After</p>
           </div>
           <div className="grid min-h-70">
             {data && mode && (

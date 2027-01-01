@@ -50,10 +50,10 @@ export function Comparison({
         <div className={pane}>
           {before ? (
             <div className="shot">
-              <Shot image={before} data={data} alt="変更前" />
+              <Shot image={before} data={data} alt="Before" />
             </div>
           ) : (
-            <Missing>変更前の画像はありません</Missing>
+            <Missing>Before の画像はありません</Missing>
           )}
         </div>
       )}
@@ -66,9 +66,9 @@ export function Comparison({
             onPointerLeave={hide}
           >
             {diff && before && (
-              <Shot image={before} data={data} alt="変更前" layer="old" isHidden={side === "after"} />
+              <Shot image={before} data={data} alt="Before" layer="old" isHidden={side === "after"} />
             )}
-            <Shot image={after} data={data} alt="変更後" layer="new" isHidden={side === "before"} />
+            <Shot image={after} data={data} alt="After" layer="new" isHidden={side === "before"} />
             {diff && mode.diff && (
               <div className="diff">
                 {diff.tiles.map((tile) => (
@@ -80,7 +80,7 @@ export function Comparison({
             {diff?.spots[0] && <FirstSpot spot={diff.spots[0]} height={height} />}
           </div>
         ) : (
-          <Missing>変更後の画像はありません</Missing>
+          <Missing>After の画像はありません</Missing>
         )}
       </div>
       <Lens data={data} side={side} position={position} />

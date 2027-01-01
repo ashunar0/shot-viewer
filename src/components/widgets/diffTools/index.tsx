@@ -24,7 +24,7 @@ export function DiffTools({ mode, onChange, diffKey }: DiffToolsProps) {
               <FocusIcon />
             </IconButton>
           </Hint>
-          <Hint text="変更前と変更後を交互に表示">
+          <Hint text="Before と After を交互に表示">
             <IconButton
               label="点滅"
               size="sm"
