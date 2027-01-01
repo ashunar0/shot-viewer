@@ -1,3 +1,4 @@
+.cloudflare/
 .wrangler/
 dist/
 src/routes.gen.ts

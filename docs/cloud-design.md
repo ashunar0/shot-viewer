@@ -146,7 +146,7 @@ CI の認証には、GitHub Actions の OIDC トークンを使う。共有ト�
 
 画面側も、Access を通った証明（`Cf-Access-Jwt-Assertion`）を Worker で確認する。Access の設定を間違えたときに公開されるのを防ぐため。チームのドメインか AUD が未設定なら、すべて拒否する。
 
-**手元での開発**: Access と OIDC がないので、確認を省く。省くかどうかは、環境変数ではなく、ビルドするときに決まる定数 `IS_LOCAL` で切り替える。`wrangler.jsonc` では `false` に固定し、`pnpm dev` だけが `true` を渡す。デプロイしたあとにダッシュボードで設定を変えても、確認は省けない。共有トークンは廃止した。
+**手元での開発**: Access と OIDC がないので、確認を省く。省くかどうかは、環境変数ではなく、ビルドするときに決まる定数 `IS_LOCAL` で切り替える。`cloud/vite.config.ts` で、開発サーバー（`pnpm dev`）のときだけ `true` にする。`--mode` や環境変数では変わらず、ビルドしたものは必ず `false` になる。デプロイしたあとにダッシュボードで設定を変えても、確認は省けない。共有トークンは廃止した。
 
 ## 承認
 
@@ -295,7 +295,7 @@ Worker が、GitHub App としてコミットの状態（commit status）を付�
 
 ### 運用の方針の設定
 
-使う人によって判断が変わる値は、コードに書かず、`cloud/wrangler.jsonc` で指定する。項目の一覧は [cloud/README.md](../cloud/README.md) の「設定項目」にまとめる。
+使う人によって判断が変わる値は、コードに書かず、`cloud/cloudflare.config.ts` で指定する。項目の一覧は [cloud/README.md](../cloud/README.md) の「設定項目」にまとめる。
 
 - **リポジトリごとの指定**: 状態、状態の名前、承認の引き継ぎ、保存期間、承認できる人は、`REPOSITORIES` の各項目に書く。省略した項目は、この設計で決めた値になる
 - **起動時の確認**: 誤りがあれば、項目と理由を示して起動しない。項目名の打ち間違いもエラーにする。標準の値で動き続けると、設定したつもりの方針と違うことに気づけないため
@@ -324,8 +324,8 @@ Worker が、GitHub App としてコミットの状態（commit status）を付�
 | Repository permissions | Commit statuses: Read and write、Pull requests: Read-only。ほかは付けない |
 | Webhook | 無効（Active を外す） |
 | インストール先 | 自分のアカウントだけ。リポジトリは design-css だけを選択 |
-| Client ID | `cloud/wrangler.jsonc` の `vars`。秘密の値ではない |
-| 秘密鍵 | `wrangler secret put GITHUB_APP_PRIVATE_KEY`。リポジトリにもログにも出力しない |
+| Client ID | `cloud/cloudflare.config.ts` の `env`。秘密の値ではない |
+| 秘密鍵 | `cf workers secrets update GITHUB_APP_PRIVATE_KEY`。リポジトリにもログにも出力しない |
 
 - ダウンロードした鍵は [PKCS#1 形式](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)なので、`openssl` で PKCS#8 形式に変換してから登録する。Worker では、すでに使っている `jose` で署名する
 - 鍵には期限がない。漏れた場合は、GitHub で鍵を削除して作り直す。付与する権限から、できるのは状態の変更と PR の読み取りだけで、コードは書き換えられない
@@ -461,10 +461,10 @@ Avatar (承認済み)   Button (承認済み)
 
 | 設定 | 場所 |
 |---|---|
-| Worker、バケット、データベースの名前と ID | `cloud/wrangler.jsonc` |
-| ドメイン | `cloud/wrangler.jsonc` の `routes` |
-| 送信を許可するリポジトリ、Access のチームと AUD | `cloud/wrangler.jsonc` の `vars` |
-| 画面の URL、GitHub App の Client ID と秘密鍵（承認で追加） | `vars` の `APP_URL` と `GITHUB_APP_CLIENT_ID`、secret の `GITHUB_APP_PRIVATE_KEY` |
+| Worker、バケット、データベースの名前と ID | `cloud/cloudflare.config.ts`。データベースの ID は `cloud/package.json` の `db:migrate` にも書く |
+| ドメイン | `cloud/cloudflare.config.ts` の `domains` |
+| 送信を許可するリポジトリ、Access のチームと AUD | `cloud/cloudflare.config.ts` の `env` |
+| 画面の URL、GitHub App の Client ID と秘密鍵（承認で追加） | `env` の `APP_URL` と `GITHUB_APP_CLIENT_ID`、secret の `GITHUB_APP_PRIVATE_KEY` |
 
 Cloudflare のアカウントは設定ファイルに書かず、環境変数 `CLOUDFLARE_ACCOUNT_ID` で指定する。
 

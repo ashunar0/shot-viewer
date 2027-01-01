@@ -19,7 +19,7 @@ const settingsSchema = z.object({
     .default(""),
 });
 
-/** wrangler.jsonc の設定を確認する。誤りがあれば、すべての項目と理由を示して止める */
+/** cloudflare.config.ts の設定を確認する。誤りがあれば、すべての項目と理由を示して止める */
 export const parseSettings = (env: unknown) => {
   const parsed = settingsSchema.safeParse(env, { error: describeIssue });
   if (!parsed.success) {

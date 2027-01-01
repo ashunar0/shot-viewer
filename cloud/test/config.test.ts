@@ -43,7 +43,7 @@ it("一部の項目だけを指定できる", () => {
   });
 });
 
-it("wrangler.jsonc の設定を読み込める", () => {
+it("cloudflare.config.ts の設定を読み込める", () => {
   expect(parseSettings(env).appUrl).toBe("https://vrt.ashunar0.dev");
 });
 

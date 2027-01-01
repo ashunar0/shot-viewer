@@ -23,9 +23,9 @@ Node.js 22.19 以上と、Cloudflare に登録済みのドメインが必要。�
 ```sh
 pnpm install
 cd cloud
-pnpm wrangler login
-pnpm wrangler r2 bucket create shot-viewer-images
-pnpm wrangler d1 create shot-viewer
+pnpm cf auth login
+pnpm cf r2 buckets create --name shot-viewer-images
+pnpm cf d1 create --name shot-viewer
 ```
 
 アカウントが複数ある場合は、環境変数 `CLOUDFLARE_ACCOUNT_ID` で指定する。
@@ -41,22 +41,24 @@ Zero Trust の **Access controls > Applications** で設定する。
 
 ### 4. 設定ファイル
 
-`cloud/wrangler.jsonc` を変更する。いずれも秘密の値ではないので、コミットしてよい。
+`cloud/cloudflare.config.ts` を変更する。いずれも秘密の値ではないので、コミットしてよい。
 
-| 項目                            | 値                                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `routes`                        | `[{ "pattern": "vrt.example.com", "custom_domain": true }]`                              |
-| `d1_databases` の `database_id` | `d1 create` で表示された ID                                                              |
-| `vars`                          | 「設定項目」を参照。`APP_URL`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`REPOSITORIES` が必須 |
+| 項目         | 値                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `domains`    | `["vrt.example.com"]`                                                                    |
+| `DB` の `id` | `d1 create` で表示された ID。`cloud/package.json` の `db:migrate` の ID も変更する       |
+| `env` の変数 | 「設定項目」を参照。`APP_URL`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`REPOSITORIES` が必須 |
 
 リポジトリの ID は、`gh api repos/<owner>/<repo> --jq .id` で確認できる。
 
 ### 5. デプロイ
 
 ```sh
-pnpm wrangler d1 migrations apply DB --remote
+pnpm cf d1 migrations apply <D1 の ID>
 pnpm run deploy
 ```
+
+`cf d1 migrations apply` は、`--local` を付けないと本番の D1 に適用する。
 
 次の 2 つを確認する。
 
@@ -65,16 +67,16 @@ pnpm run deploy
 
 ## 設定項目
 
-`cloud/wrangler.jsonc` の `vars` で設定する。変更したら、`pnpm run deploy` でデプロイする。起動時にすべての項目を確認し、誤りがあれば、項目と理由をエラーに表示して起動しない。`pnpm check` でも確認できる。
+`cloud/cloudflare.config.ts` の `env` で、文字列は `bindings.text()`、`REPOSITORIES` は `bindings.json()` で設定する。変更したら、`pnpm run deploy` でデプロイする。起動時にすべての項目を確認し、誤りがあれば、項目と理由をエラーに表示して起動しない。`pnpm check` でも確認できる。
 
-| 項目                     | 標準の値 | 内容                                                                               |
-| ------------------------ | -------- | ---------------------------------------------------------------------------------- |
-| `APP_URL`                | 必須     | ブラウザで画面を開くときの URL。違う URL では、画面から承認できない                |
-| `ACCESS_TEAM_DOMAIN`     | 必須     | Access のチームのドメイン。`https://` から書く                                     |
-| `ACCESS_AUD`             | 必須     | Access のアプリケーションの AUD                                                    |
-| `REPOSITORIES`           | 必須     | 送信を許可するリポジトリ。項目は次の表                                             |
-| `GITHUB_APP_CLIENT_ID`   | なし     | GitHub App の Client ID。省略すると、コミットの状態を付けない                      |
-| `GITHUB_APP_PRIVATE_KEY` | なし     | GitHub App の秘密鍵。`wrangler.jsonc` には書かず、`wrangler secret put` で登録する |
+| 項目                     | 標準の値 | 内容                                                                                           |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------- |
+| `APP_URL`                | 必須     | ブラウザで画面を開くときの URL。違う URL では、画面から承認できない                            |
+| `ACCESS_TEAM_DOMAIN`     | 必須     | Access のチームのドメイン。`https://` から書く                                                 |
+| `ACCESS_AUD`             | 必須     | Access のアプリケーションの AUD                                                                |
+| `REPOSITORIES`           | 必須     | 送信を許可するリポジトリ。項目は次の表                                                         |
+| `GITHUB_APP_CLIENT_ID`   | なし     | GitHub App の Client ID。省略すると、コミットの状態を付けない                                  |
+| `GITHUB_APP_PRIVATE_KEY` | なし     | GitHub App の秘密鍵。`cloudflare.config.ts` には書かず、`cf workers secrets update` で登録する |
 
 `REPOSITORIES` の項目。リポジトリごとに指定し、`id` 以外は省略できる。
 
@@ -94,14 +96,14 @@ pnpm run deploy
 
 例: 確認待ちを `pending` にし、承認できる人を限定する。
 
-```jsonc
-"REPOSITORIES": [
+```ts
+REPOSITORIES: bindings.json([
   {
-    "id": "123456789",
-    "statuses": { "pullRequest": { "unreviewed": "pending" } },
-    "approvers": ["a@example.com"],
+    id: "123456789",
+    statuses: { pullRequest: { unreviewed: "pending" } },
+    approvers: ["a@example.com"],
   },
-],
+]),
 ```
 
 - 差分がない場合と、すべて承認した場合の状態は、常に `success` になる
@@ -122,7 +124,7 @@ pnpm run deploy
 3. **Private keys** で鍵を生成し、形式を変換して登録する。登録すると、すぐに Worker に反映される。登録したら、ダウンロードしたファイルを削除する
 
    ```sh
-   openssl pkcs8 -topk8 -nocrypt -in <ダウンロードした鍵>.pem | pnpm wrangler secret put GITHUB_APP_PRIVATE_KEY
+   openssl pkcs8 -topk8 -nocrypt -in <ダウンロードした鍵>.pem | pnpm cf workers secrets update GITHUB_APP_PRIVATE_KEY --worker shot-viewer --type secret_text
    ```
 
 4. App の Client ID を `GITHUB_APP_CLIENT_ID` に指定し、デプロイする
@@ -196,9 +198,9 @@ pnpm --dir cloud dev             # http://localhost:8787
 node cli.mjs upload path/to/reg.json --server http://localhost:8787
 ```
 
-画面をビルドし直したら、`pnpm dev` も起動し直す。
+画面をビルドし直したら、ブラウザを再読み込みする。
 
-R2 と D1 のデータは `cloud/.wrangler/` に保存される。最初からやり直すときは、このフォルダを削除する。
+R2 と D1 のデータは `cloud/.cloudflare/state/` に保存される。最初からやり直すときは、このフォルダを削除する。
 
 ## 開発
 

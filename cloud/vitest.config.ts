@@ -8,8 +8,12 @@ export default defineConfig({
   define: { IS_LOCAL: "false" },
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
-      miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+      config: true,
+      miniflare: {
+        bindings: { TEST_MIGRATIONS: migrations },
+        // cloudflare.config.ts cannot hold the directory. Keep it the same as publicDir in vite.config.ts
+        assets: { directory: "./dist" },
+      },
     }),
   ],
   test: {

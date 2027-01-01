@@ -1,4 +1,4 @@
-/** wrangler.jsonc の値。追加したら、ここにも書く */
+/** cloudflare.config.ts の env の値。追加したら、ここにも書く */
 declare global {
   // cloudflare:workers の env の型を、このアプリの Env にする
   namespace Cloudflare {
@@ -15,11 +15,11 @@ declare global {
     /** 形は src/domains/run/rules.ts の repositoriesSchema で確認する */
     REPOSITORIES: unknown;
     GITHUB_APP_CLIENT_ID: string;
-    /** wrangler secret put で登録する。未登録なら undefined */
+    /** cf workers secrets update で登録する。未登録なら undefined */
     GITHUB_APP_PRIVATE_KEY?: string;
   }
 
-  /** 手元の開発（pnpm dev）なら true。wrangler.jsonc の define で決まる */
+  /** 手元の開発（pnpm dev）なら true。vite.config.ts の define で決まる */
   const IS_LOCAL: boolean;
 }
 
