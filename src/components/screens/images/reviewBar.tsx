@@ -25,7 +25,7 @@ export function ReviewBar({
   onApproveAll,
 }: ReviewBarProps) {
   return (
-    <div className="flex min-h-18 items-center gap-6 border-b border-border py-4">
+    <div className="flex min-h-18 flex-wrap items-center gap-x-6 gap-y-4 border-b border-border py-4">
       <p>
         未確認 <b>{unreviewedCount}</b> 件<span className="text-fg-muted"> / {total} 件</span>
       </p>
