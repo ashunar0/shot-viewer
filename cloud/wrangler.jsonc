@@ -11,7 +11,8 @@
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "build": {
     "command": "pnpm hnk prepare",
-    "watch_dir": ["src/routes", "src/pages", "src/crons"],
+    // dist は、pnpm build:cloud --watch で画面をビルドし直したときに、pnpm dev に反映するため
+    "watch_dir": ["src/routes", "src/pages", "src/crons", "dist"],
   },
   // 手元の開発で、ログインと署名の確認を省くための定数。pnpm dev だけが true にする。
   // 環境変数と違い、ビルドするときに決まるので、デプロイしたあとの設定では変更できない
