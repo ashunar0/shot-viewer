@@ -224,14 +224,14 @@ function Overview({ rows, onSelect }: OverviewProps) {
   );
 }
 
+/** 一部の条件だけが変わったことは、原因を調べる手がかりになるので表示する */
 function OverviewCount({ subject }: { subject: Subject }) {
   const { kind, items, total } = subject;
   if (kind !== "changed") return <Badge size="sm">{kindLabels[kind]}</Badge>;
-  if (total === 1) return null;
-  if (!isPartial(subject)) return <Badge size="sm">{items.length} 条件</Badge>;
+  if (!isPartial(subject)) return null;
   return (
     <Badge size="sm" tone="warning">
-      {items.length} / {total} 条件
+      {total} 条件中 {items.length} 条件
     </Badge>
   );
 }
