@@ -16,7 +16,7 @@
     align-items: center;
     gap: calc(var(--ui-spacing) * 6);
     min-height: calc(var(--ui-spacing) * 10);
-    padding: var(--ui-spacing) calc(var(--ui-spacing) * 4);
+    padding: var(--ui-spacing) calc(var(--ui-spacing) * 6);
     border-bottom: var(--ui-border-width) solid var(--ui-color-border);
   }
   [data-scope="card"][data-part="footer"] {

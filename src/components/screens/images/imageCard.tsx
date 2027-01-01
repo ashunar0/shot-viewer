@@ -3,6 +3,7 @@ import { Alert, Badge, Card, Link } from "@hisui-ui/react";
 import { kindLabels, type ReportItem, type Subject, type SubjectReview } from "../../../domains/report/rules";
 import { routeHref } from "../../../lib/useRoute";
 import { Comparison, initialMode, scrollToFirstSpot, type DiffMode } from "../../widgets/comparison";
+import { ComparisonLabels } from "../../widgets/comparison/labels";
 import { useComparison, type ComparisonData } from "../../widgets/comparison/loadComparison";
 import { ConditionSelect } from "../../widgets/conditionSelect";
 import { DiffTools } from "../../widgets/diffTools";
@@ -70,12 +71,8 @@ export function ImageCard({ subject, item, isVisible, onSelect, onOpen, review }
         {/* 見出しと画像を同じ枠に入れ、スクロールバーが幅を取っても中央の線をそろえる。
             拡大鏡は position: fixed なので、overflow ではなく clip-path で枠の中に収める */}
         <div ref={scroller} className="max-h-168 overflow-y-auto [clip-path:inset(0)]">
-          <div
-            ref={labels}
-            className="sticky top-0 z-2 grid grid-cols-2 border-b border-border bg-surface font-semibold"
-          >
-            <p className="px-4 py-1.5">Before</p>
-            <p className="border-l border-border px-4 py-1.5">After</p>
+          <div ref={labels} className="sticky top-0 z-2">
+            <ComparisonLabels data={data} />
           </div>
           <div className="grid min-h-70">
             {data && mode && (
