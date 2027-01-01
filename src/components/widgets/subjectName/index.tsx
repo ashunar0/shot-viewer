@@ -16,7 +16,7 @@ export function SubjectChanges({ subject }: { subject: Subject }) {
   if (!text) return null;
   if (!isPartial(subject)) return <span className="text-fg-muted">{text}</span>;
   return (
-    <Badge size="sm" tone="warning">
+    <Badge size="sm" emphasis="outline" tone="warning">
       {text}
     </Badge>
   );
@@ -28,7 +28,7 @@ export function SubjectBadge({ subject }: { subject: Subject }) {
   if (kind !== "changed") return <Badge size="sm">{kindLabels[kind]}</Badge>;
   if (!isPartial(subject)) return null;
   return (
-    <Badge size="sm" tone="warning">
+    <Badge size="sm" emphasis="outline" tone="warning">
       {total} 条件中 {items.length} 条件
     </Badge>
   );

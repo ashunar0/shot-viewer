@@ -1,9 +1,16 @@
-/* このアプリだけの、コンポーネントの配置と文字の太さ。色や形は hisui のまま使う */
+/* このアプリだけの、コンポーネントの見た目。ここにないものは hisui のまま使う */
 
 @layer ui.design {
   /* 主な操作のボタン（承認、確認を開始など）は、文字を太くする */
   [data-scope="button"][data-part="root"][data-tone="accent"][data-emphasis="solid"] {
     font-weight: var(--ui-font-semibold);
+  }
+
+  /* 確認の状態の Badge。標準の塗りの色では、小さい白い文字が読みにくいので、文字用の濃い色で塗る */
+  [data-scope="badge"][data-part="root"][data-emphasis="solid"] {
+    --ui-color-success-solid: var(--ui-color-success-fg);
+    --ui-color-danger-solid: var(--ui-color-danger-fg);
+    --ui-color-warning-solid: var(--ui-color-warning-fg);
   }
 
   /* カードの端まで画像の列を広げるので、余白は header と footer だけに付ける */

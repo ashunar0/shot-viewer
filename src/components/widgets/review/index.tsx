@@ -9,7 +9,7 @@ const tones: Record<ReviewState, BadgeProps["tone"]> = {
 };
 
 export const ReviewBadge = ({ state }: { state: ReviewState }) => (
-  <Badge size="sm" tone={tones[state]}>
+  <Badge size="sm" emphasis="solid" tone={tones[state]}>
     {reviewStateLabels[state]}
   </Badge>
 );
@@ -19,7 +19,7 @@ export function SubjectReviewBadge({ subject, review }: { subject: Subject; revi
   const { state, unreviewed, last } = review;
   if (state === "unreviewed" && unreviewed.length < subject.items.length) {
     return (
-      <Badge size="sm" tone={tones[state]}>
+      <Badge size="sm" emphasis="solid" tone={tones[state]}>
         {unreviewed.length} 条件が未確認
       </Badge>
     );

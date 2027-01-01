@@ -39,7 +39,7 @@ export function RunsScreen({ runs }: { runs: RunSummary[] }) {
                     <Table.Cell>{shortCommit(run)}</Table.Cell>
                     <Table.Cell>
                       {run.diffCount ? (
-                        <Badge size="sm" tone="warning">
+                        <Badge size="sm" emphasis="outline" tone="warning">
                           {run.diffCount} 枚
                         </Badge>
                       ) : (
