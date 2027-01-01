@@ -36,9 +36,7 @@ export function ReviewBar({
         <div className="ml-auto flex items-center gap-2">
           <Dialog.Root>
             <Dialog.Trigger asChild>
-              <Button size="sm" emphasis="outline">
-                すべて承認
-              </Button>
+              <Button emphasis="outline">すべて承認</Button>
             </Dialog.Trigger>
             <Dialog.Content>
               <Dialog.Title>すべて承認</Dialog.Title>
