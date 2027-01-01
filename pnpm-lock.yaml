@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@hisui-ui/react':
-        specifier: file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz
-        version: file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.1.0
+        version: 0.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18))
@@ -167,18 +167,18 @@ packages:
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
 
-  '@design-css/core@0.1.1':
-    resolution: {integrity: sha512-hVChi5xobkiQeN9k242WuQ5ISopop38Kjzp2J7Ql2Tq1GK4Tvnycdu6f/G5tQkt3U8aVA6YI3MVxB+FOWKNCrA==}
+  '@design-css/core@0.1.2':
+    resolution: {integrity: sha512-FkWDxLDfzCu7pogqmhRBbRfeSZOHxK+qkPgc6ZIf0yPjaSzLi8Gmt2lcEQuOVLGcSvbZ+ALSr6TGNa+WsevUAA==}
 
-  '@design-css/react@0.1.1':
-    resolution: {integrity: sha512-+c4ysumZKp2AYxVII50vJp55dEz8t+O/wY0lBrBgrddmIkRLneYAk4J9EztmAgcJHvHsdsIAICp6JeJjXQYa7A==}
+  '@design-css/react@0.1.2':
+    resolution: {integrity: sha512-N3tRgCxZk+e3NWek3jeGLnfuRY4Avw839MZqHBUEZgEG3x/+ethNCM8qKSrqFVPO5A4ChCqC2VNWbe6DHP14TA==}
     peerDependencies:
-      '@design-css/styles': 0.1.1
+      '@design-css/styles': 0.1.2
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@design-css/styles@0.1.1':
-    resolution: {integrity: sha512-9kmV8jUjFAqODOHezrBMCLy5dvPltXSqx68hab9SDA2nNBjyYGcKHEUfZhnkl0529ZX9RCj8hcS2gXlGd4UMrg==}
+  '@design-css/styles@0.1.2':
+    resolution: {integrity: sha512-MpYaV1pXy2FVVqUs5Ms2Ftu/DmqJVlGwnbJIx2yLHQeyvBpE6qecuRUN7l+7L3e0TNKbKvyLQc7zLyS+IwxsEQ==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -650,9 +650,8 @@ packages:
   '@fontsource-variable/wix-madefor-text@6.0.3':
     resolution: {integrity: sha512-MIOuHPH4zfw+oZJcmfA2rkcn3c3nglmPSoM5x+K515JyZxXP1dsCMc5FTi3FOXixb33+9yoZRc0xBHgdQbSfHw==}
 
-  '@hisui-ui/react@file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz':
-    resolution: {integrity: sha512-I97CiVSO6OfB2Qg0Wi3V5Z6+Ktld+N2PRHeJGR7hAu2DPC6NLiRrWbHmCzpe1T+6dNdRBxe99DHSWOx95S5oIg==, tarball: file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz}
-    version: 0.0.0
+  '@hisui-ui/react@0.1.0':
+    resolution: {integrity: sha512-99+LnLk3vFRMzYK+DQ5uWGXuf7ZDW6gp6dlTgZSl4uEOPNcT2dwGfhBpdeiuT4xvoMAvVhGxOoQUJtU+4XVb+Q==}
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
@@ -2258,15 +2257,15 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@design-css/core@0.1.1':
+  '@design-css/core@0.1.2':
     dependencies:
       '@zag-js/store': 1.49.2
       '@zag-js/toast': 1.49.2
 
-  '@design-css/react@0.1.1(@design-css/styles@0.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@design-css/react@0.1.2(@design-css/styles@0.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@design-css/core': 0.1.1
-      '@design-css/styles': 0.1.1
+      '@design-css/core': 0.1.2
+      '@design-css/styles': 0.1.2
       '@internationalized/date': 3.12.4
       '@zag-js/collection': 1.49.2
       '@zag-js/combobox': 1.49.2
@@ -2280,7 +2279,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@design-css/styles@0.1.1': {}
+  '@design-css/styles@0.1.2': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 
@@ -2534,10 +2533,10 @@ snapshots:
 
   '@fontsource-variable/wix-madefor-text@6.0.3': {}
 
-  '@hisui-ui/react@file:vendor/hisui-ui-react-0.0.0-9f1888b.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@hisui-ui/react@0.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@design-css/react': 0.1.1(@design-css/styles@0.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@design-css/styles': 0.1.1
+      '@design-css/react': 0.1.2(@design-css/styles@0.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@design-css/styles': 0.1.2
       '@fontsource-variable/wix-madefor-text': 6.0.3
       '@zag-js/react': 1.49.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@zag-js/splitter': 1.49.2
