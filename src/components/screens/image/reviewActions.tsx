@@ -14,7 +14,7 @@ type ReviewActionsProps = {
 };
 
 const buttons = [
-  { decision: "rejected", label: "却下", keyName: "D", emphasis: "outline", tone: "neutral" },
+  { decision: "rejected", label: "却下", keyName: "D", emphasis: "subtle", tone: "neutral" },
   { decision: "approved", label: "承認", keyName: "A", emphasis: "solid", tone: "accent" },
 ] as const;
 
