@@ -14,7 +14,7 @@ import {
   type SubjectReview,
   type Summary,
 } from "../../../domains/report/rules";
-import { RunSourceText } from "../../widgets/runSource";
+import { RunHeading } from "../../widgets/runSource";
 import { SubjectName } from "../../widgets/subjectName";
 import { ReviewBadge } from "../../widgets/review";
 import { ImageCard } from "./imageCard";
@@ -71,18 +71,17 @@ export function ImagesScreen({
           <Link href="/" className="text-accent-fg">実行の一覧へ戻る</Link>
         </nav>
       )}
-      <header className="flex items-center justify-between gap-8 border-b border-border pb-6">
-        <div>
-          <h1 className="text-2xl font-semibold">画像の比較</h1>
-          <p className="text-fg-muted">
-            画像 {imageCount} 枚のうち {itemCount} 枚に差分
-          </p>
-          {run && (
-            <div className="mt-3">
-              <RunSourceText run={run} />
-            </div>
-          )}
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-border pb-6">
+        {run ? (
+          <RunHeading run={run} />
+        ) : (
+          <div>
+            <h1 className="text-2xl font-semibold">画像の比較</h1>
+            <p className="text-fg-muted">
+              画像 {imageCount} 枚のうち {itemCount} 枚に差分
+            </p>
+          </div>
+        )}
         <dl className="flex gap-8">
           {kinds.map((kind) => (
             <Count
